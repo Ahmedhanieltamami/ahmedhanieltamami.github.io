@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Industrial Controller — Reliability Hardening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Shared styles for the portfolio one-pagers. Tokens from BRAND.md §3. */
+:root{
+  --bg:#FAFAF8; --surface:#fff; --hairline:#C9CBC5; --rule:#A9ACA6;
+  --text:#12151A; --muted:#5A6068; --accent:#0F7A5A;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"IBM Plex Sans",system-ui,sans-serif; font-size:10.5pt; line-height:1.5;
+}
+.page{width:210mm; min-height:297mm; margin:0 auto; padding:16mm 16mm 12mm; background:var(--surface)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace; font-variant-numeric:tabular-nums}
+
+header{border-bottom:2px solid var(--text); padding-bottom:8px; margin-bottom:16px}
+.kicker{font-size:8.5pt; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); font-weight:600}
+h1{font-size:19pt; line-height:1.15; letter-spacing:-.02em; margin:4px 0 2px; font-weight:600}
+.sub{color:var(--muted); font-size:10pt; margin:0}
+
+h2{font-size:10pt; letter-spacing:.07em; text-transform:uppercase; color:var(--muted);
+   margin:15px 0 6px; font-weight:600}
+p{margin:0 0 8px; max-width:66ch}
+ul{margin:0 0 8px; padding-left:17px} li{margin-bottom:3px}
+
+figure{margin:10px 0 6px}
+figure img{width:100%; display:block; background:#0D1014; border:1px solid var(--hairline)}
+.two{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.two img{width:100%; display:block; background:#0D1014; border:1px solid var(--hairline)}
+figcaption{font-size:8.5pt; color:var(--muted); margin-top:5px}
+
+.grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:10px 0}
+.stat{border:1px solid var(--hairline); padding:8px 9px}
+.stat b{display:block; font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
+        font-size:14pt; font-weight:500; color:var(--accent); line-height:1.2}
+.stat span{display:block; font-size:8pt; color:var(--muted); margin-top:2px}
+
+table{border-collapse:collapse; width:100%; font-size:9.5pt; margin:4px 0 8px}
+th,td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--hairline); vertical-align:top}
+th{font-weight:600; font-size:8.5pt; letter-spacing:.05em; text-transform:uppercase; color:var(--muted)}
+td.n,th.n{text-align:right; font-family:"IBM Plex Mono",monospace;
+          font-variant-numeric:tabular-nums; white-space:nowrap}
+
+.limits{border-left:3px solid var(--accent); background:rgba(15,122,90,.045);
+        padding:10px 13px; margin:12px 0 4px}
+.limits h2{margin-top:0}
+.limits p,.limits li{max-width:none}
+
+footer{margin-top:16px; padding-top:8px; border-top:1px solid var(--hairline);
+       display:flex; justify-content:space-between; font-size:8.5pt; color:var(--muted)}
+
+@media print{
+  @page{size:A4; margin:0}
+  body{background:#fff}
+  .page{width:auto; min-height:auto; margin:0; padding:14mm}
+}
+@media screen and (max-width:820px){
+  .page{width:auto; padding:20px 16px}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .two{grid-template-columns:1fr}
+}
+footer{gap:16px; flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main class="page">
+  <p style="margin:0 0 10px;font-size:9pt"><a href="../index.html#work" style="color:#0F7A5A">&larr; All work</a></p>
+
+  <header>
+    <div class="kicker">Firmware · Field reliability</div>
+    <h1>Industrial access controller — fourteen failure modes closed</h1>
+    <p class="sub">A deployed controller that was locking up in the field. Found, fixed, and costed in flash.</p>
+  </header>
+
+  <h2>The situation</h2>
+  <p>
+    A gate controller already installed in the field was hanging and rebooting. Devices in that position
+    fail in the worst possible way: not with an error message, but with a barrier that will not move and
+    a site that cannot be reached remotely.
+  </p>
+  <p>
+    I went through the firmware failure mode by failure mode rather than patching symptoms, and recorded
+    every change with its reason, its risk, and its exact cost in flash and SRAM.
+  </p>
+
+  <h2>What was actually wrong</h2>
+  <p>Fourteen distinct defects. The ones worth naming:</p>
+
+  <table>
+    <tr><th>#</th><th>Defect</th><th>Why it mattered</th></tr>
+    <tr><td class="n">01</td><td>The watchdog was dead for the entire runtime</td><td>The one mechanism meant to recover a hang was not running. Every other fault became permanent</td></tr>
+    <tr><td class="n">02</td><td>EEPROM commit ordering caused a self-sustaining boot loop</td><td>A partially written record was re-read at boot, failed, and rewrote itself. The device could not recover on its own</td></tr>
+    <tr><td class="n">04</td><td>Stack overflow through variable-length arrays sized from external input</td><td>A remote value decided how much stack to allocate. Large input, corrupted stack</td></tr>
+    <tr><td class="n">10</td><td>Recursion depth in the gate-open path was chosen by the remote server</td><td>A reachable stack-exhaustion path controlled from outside the device. Security defect, not just a bug</td></tr>
+    <tr><td class="n">05</td><td>Unbounded string growth and heap fragmentation</td><td>Slow degradation that only appears after days of uptime — invisible on a bench test</td></tr>
+    <tr><td class="n">07</td><td>I²C could hang forever</td><td>One stuck peripheral froze the whole controller, with no watchdog to catch it</td></tr>
+    <tr><td class="n">13</td><td>Configured gateway overwritten at Ethernet bring-up</td><td>The device silently ignored its own network configuration</td></tr>
+    <tr><td class="n">03 / 06</td><td>No reset-cause forensics, no SRAM telemetry</td><td>Nothing recorded why a unit rebooted, so every field failure was unreproducible</td></tr>
+  </table>
+
+  <p>
+    Items 03 and 06 are the ones that change the next twelve months: after them, a unit that reboots says
+    why, and free memory is visible over time instead of being a theory.
+  </p>
+
+  <h2>What it cost</h2>
+  <div class="grid">
+    <div class="stat"><b>14</b><span>failure modes closed</span></div>
+    <div class="stat"><b>+7,788 B</b><span>flash, 3.0% of capacity</span></div>
+    <div class="stat"><b>+268 B</b><span>SRAM, 3.3% of capacity</span></div>
+    <div class="stat"><b>80% / 68%</b><span>flash / SRAM still free</span></div>
+  </div>
+  <p>
+    Those are compiler output, not estimates — every change in the log carries its own measured size, and
+    the totals are the sum. Hardening a device is worth nothing if it leaves no room for the next feature,
+    so the budget was tracked change by change.
+  </p>
+
+  <h2>Then: moving it to a new platform</h2>
+  <p>
+    The same controller — 2,009 lines, 35 functions and one interrupt handler on an
+    <span class="mono">ATmega2560</span> at 16 MHz — is being ported to an
+    <span class="mono">STM32F407VGT6</span> board. The port is 1,359 lines so far, with every pin mapped
+    and the build verified against the original behaviour.
+  </p>
+
+  <div class="limits">
+    <h2>Stated plainly</h2>
+    <ul>
+      <li><strong>The port has not run on hardware yet.</strong> It is compile-verified and pin-mapped;
+        the bench gate — exercise every line and confirm with a meter that the right physical pin moves —
+        has not been executed. I will not call it done until it has.</li>
+      <li>The fourteen fixes are in the deployed firmware. The flash and SRAM figures are from the build,
+        not from a datasheet.</li>
+      <li>No source code, schematic, or customer detail appears here by agreement.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <span><strong>Ahmed Hani</strong> — Electronics Hardware, Embedded Firmware &amp; IoT</span>
+    <span>Published with the client's permission. No customer or product names.</span>
+  </footer>
+
+</main>
+</body>
+</html>
