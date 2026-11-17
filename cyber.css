@@ -1,0 +1,204 @@
+/* Ahmed Hani site: cyberpunk theme. One stylesheet for the home page and the case-study pages.
+   Dark only. Display face: Chakra Petch (OFL). Text: IBM Plex Sans / Mono.
+   Shapes: plates with two corners cut at 45 degrees, the same cut as the "A" of the logo. */
+:root{
+  --void:#07080D; --plate:#0D0F17; --plate-2:#121522; --line:#1C2132; --edge:#2B3452;
+  --text:#E9EDFA; --muted:#8F98B3; --cyan:#19E6F0; --magenta:#FF2E88; --acid:#3BFFA8;
+  --display:"Chakra Petch","IBM Plex Sans",system-ui,sans-serif;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --cut:14px;
+  /* names the older inline styles still read */
+  --bg:var(--void); --surface:var(--plate); --hairline:var(--line); --rule:var(--edge);
+  --accent:var(--cyan); --accent-soft:rgba(25,230,240,.08); --stage:#0A0C14;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%; scroll-behavior:smooth; background:var(--void)}
+body{margin:0; color:var(--text); font:16px/1.6 var(--sans); background:
+  radial-gradient(900px 500px at 88% -10%, rgba(255,46,136,.10), transparent 60%),
+  radial-gradient(800px 520px at 0% 8%, rgba(25,230,240,.08), transparent 60%),
+  linear-gradient(rgba(143,152,179,.045) 1px, transparent 1px) 0 0/100% 48px,
+  linear-gradient(90deg, rgba(143,152,179,.045) 1px, transparent 1px) 0 0/48px 100%,
+  var(--void)}
+body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:50;
+  background:repeating-linear-gradient(0deg, rgba(255,255,255,.028) 0 1px, transparent 1px 3px)}
+::selection{background:var(--magenta); color:#fff}
+a{color:var(--cyan)}
+:focus-visible{outline:2px solid var(--acid); outline-offset:3px}
+.wrap{max-width:1120px; margin:0 auto; padding:0 24px}
+.mono{font-family:var(--mono); font-variant-numeric:tabular-nums}
+
+/* ---- cut-corner plate: 1 px edge that follows the cut ---- */
+.card,.item,.stage,.contact,.stat,.facts{position:relative; isolation:isolate; border:0; border-radius:0;
+  background:var(--edge);
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.card::before,.item::before,.stage::before,.contact::before,.stat::before,.facts::before{content:""; position:absolute;
+  inset:1px; z-index:-1; background:var(--plate);
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+
+/* ---- nav ---- */
+nav{position:sticky; top:0; z-index:20; background:rgba(7,8,13,.82); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+nav::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px;
+  background:linear-gradient(90deg, var(--cyan), transparent 35%, transparent 65%, var(--magenta))}
+nav .wrap{display:flex; align-items:center; justify-content:space-between; height:62px; gap:16px}
+.brand{font:600 17px var(--display); letter-spacing:.08em; text-transform:uppercase; text-decoration:none; color:var(--text);
+  white-space:nowrap}
+.brand span{color:var(--muted); font:400 12px var(--mono); letter-spacing:.06em; margin-left:6px}
+nav ul{list-style:none; display:flex; gap:26px; margin:0; padding:0}
+nav ul a{font:500 13px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); text-decoration:none}
+nav ul a::before{content:"/"; color:var(--edge); margin-right:5px}
+nav ul a:hover{color:var(--cyan)} nav ul a:hover::before{color:var(--magenta)}
+
+/* ---- buttons ---- */
+.btn{position:relative; isolation:isolate; display:inline-block; padding:12px 22px; white-space:nowrap; text-decoration:none;
+  font:600 14px var(--display); letter-spacing:.09em; text-transform:uppercase; color:#04130C; background:var(--acid);
+  clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+  transition:background .15s, color .15s}
+.btn:hover{background:var(--cyan)}
+.btn.ghost{color:var(--cyan); background:var(--cyan)}
+.btn.ghost::before{content:""; position:absolute; inset:1px; z-index:-1; background:var(--void);
+  clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+.btn.ghost:hover{color:var(--acid); background:var(--acid)}
+nav .btn{padding:8px 16px; font-size:13px}
+
+/* ---- hero ---- */
+.hero{display:grid; grid-template-columns:1.05fr 1fr; gap:48px; align-items:center; padding:68px 0 56px}
+.hero > *{min-width:0}
+.kicker{font:500 13px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--cyan)}
+.kicker::before{content:"// "; color:var(--magenta)}
+h1{font:700 clamp(32px,4.4vw,52px)/1.06 var(--display); letter-spacing:.005em; text-transform:uppercase; margin:14px 0 20px;
+  text-shadow:-2px 0 rgba(255,46,136,.55), 2px 0 rgba(25,230,240,.55)}
+h1 em{font-style:normal; color:var(--acid); text-shadow:none}
+.lead{font-size:18px; color:var(--muted); margin:0 0 30px; max-width:34em}
+.cta{display:flex; gap:14px; flex-wrap:wrap}
+.stage{overflow:hidden}
+.stage::before{background:
+  linear-gradient(rgba(25,230,240,.06) 1px, transparent 1px) 0 0/100% 24px,
+  linear-gradient(90deg, rgba(25,230,240,.06) 1px, transparent 1px) 0 0/24px 100%, var(--stage)}
+model-viewer{width:100%; height:440px; --poster-color:transparent; background:transparent}
+.stage .hint{position:absolute; left:18px; bottom:12px; font:400 12px var(--mono); letter-spacing:.06em; text-transform:uppercase;
+  color:var(--cyan); pointer-events:none}
+.stage .hint::before{content:"> "; color:var(--magenta)}
+
+.facts{display:grid; grid-template-columns:repeat(4,1fr); margin-bottom:80px}
+.facts div{padding:22px 22px; border-right:1px solid var(--line)}
+.facts div:last-child{border-right:0}
+.facts b{display:block; font:700 32px/1.1 var(--display); letter-spacing:.02em; color:var(--acid)}
+.facts span{font-size:14px; color:var(--muted)}
+
+/* ---- sections ---- */
+section{margin-bottom:92px; counter-increment:sec}
+main{counter-reset:sec}
+h2{font:700 30px/1.15 var(--display); letter-spacing:.03em; text-transform:uppercase; margin:0 0 8px}
+section[id] > h2::before{content:"0" counter(sec) " //"; display:block; font:500 13px var(--mono); letter-spacing:.14em;
+  color:var(--magenta); margin-bottom:8px}
+.sec-sub{color:var(--muted); margin:0 0 32px; max-width:40em}
+
+.services{display:grid; grid-template-columns:repeat(3,1fr); gap:20px}
+.card{padding:27px}
+.card h3{margin:0 0 8px; font:600 19px var(--display); letter-spacing:.04em; text-transform:uppercase}
+.card p{margin:0 0 14px; color:var(--muted); font-size:15px}
+.card ul{margin:0; padding:0; list-style:none; font-size:15px}
+.card li{margin-bottom:5px; padding-left:18px; position:relative}
+.card li::before{content:""; position:absolute; left:0; top:.62em; width:8px; height:2px; background:var(--cyan)}
+.price{font:500 14px var(--mono); letter-spacing:.04em; color:var(--acid); margin-top:16px; display:block}
+.fig{margin:-10px -10px 14px; aspect-ratio:5/4; border-bottom:1px solid var(--line);
+  --hairline-plate:var(--plate); --hairline-hi:var(--cyan); --hairline-edge:#D5DCF3;
+  --hairline-mid:#5E6A8E; --hairline-lo:#262D45; --hairline-stroke:1}
+.fig-read{display:block; height:1.4em; margin:-6px 0 8px; font:500 12px var(--mono); letter-spacing:.08em; color:var(--acid)}
+
+.work{display:grid; grid-template-columns:repeat(3,1fr); gap:20px}
+.item{display:block; padding:1px; text-decoration:none; color:inherit; transition:background .15s, transform .15s}
+.item:hover{background:var(--cyan); transform:translateY(-3px)}
+.item img{width:100%; aspect-ratio:4/3; object-fit:cover; display:block; border-bottom:1px solid var(--line);
+  filter:saturate(.9) contrast(1.05)}
+.item div{padding:16px 18px 20px}
+.item h3{margin:0 0 6px; font:600 16px/1.3 var(--display); letter-spacing:.03em; text-transform:uppercase}
+.item p{margin:0; color:var(--muted); font-size:14px}
+.item .tag{display:inline-block; margin-bottom:8px; font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase;
+  color:var(--magenta)}
+
+.gallery{display:grid; grid-template-columns:250px 1fr; gap:20px}
+.picker{display:flex; flex-direction:column; gap:6px}
+.picker button{font:600 14px var(--display); letter-spacing:.04em; text-transform:uppercase; text-align:left; padding:12px 14px;
+  border:0; border-left:2px solid var(--edge); background:var(--plate); color:var(--text); cursor:pointer}
+.picker button small{display:block; margin-top:2px; color:var(--muted); font:400 12px var(--mono); letter-spacing:.02em;
+  text-transform:none}
+.picker button:hover{border-left-color:var(--cyan)}
+.picker button[aria-pressed="true"]{border-left-color:var(--acid); background:var(--plate-2); color:var(--acid)}
+.gallery model-viewer{height:520px}
+
+.steps{display:grid; grid-template-columns:repeat(4,1fr); gap:20px; counter-reset:s}
+.step{border-top:2px solid var(--cyan); padding-top:14px; position:relative}
+.step::after{content:""; position:absolute; top:-2px; right:0; width:28px; height:2px; background:var(--magenta)}
+.step::before{counter-increment:s; content:"0" counter(s); font:500 14px var(--mono); color:var(--acid)}
+.step h3{margin:6px 0 6px; font:600 17px var(--display); letter-spacing:.04em; text-transform:uppercase}
+.step p{margin:0; color:var(--muted); font-size:15px}
+
+.contact{padding:44px; display:flex; justify-content:space-between; align-items:center; gap:24px; --cut:22px}
+.contact::before{background:linear-gradient(120deg, rgba(25,230,240,.07), transparent 45%, rgba(255,46,136,.08)), var(--plate)}
+.contact h2{margin-bottom:6px}
+.contact p{margin:0; color:var(--muted)}
+footer{border-top:1px solid var(--line); padding:24px 0 40px; color:var(--muted); font:400 12px var(--mono); letter-spacing:.03em}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr; padding:40px 0; gap:28px}
+  model-viewer{height:340px}
+  .facts{grid-template-columns:repeat(2,1fr)}
+  .facts div:nth-child(2){border-right:0}
+  .facts div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .services,.work{grid-template-columns:1fr}
+  .gallery{grid-template-columns:1fr}
+  .picker{flex-direction:row; overflow-x:auto; padding-bottom:4px}
+  .picker button{flex:0 0 auto; border-left:0; border-bottom:2px solid var(--edge)}
+  .picker button[aria-pressed="true"]{border-bottom-color:var(--acid)}
+  .gallery model-viewer{height:380px}
+  .steps{grid-template-columns:1fr 1fr}
+  .contact{flex-direction:column; align-items:flex-start; padding:28px}
+  nav ul{display:none}
+  .brand span{display:none}
+}
+@media (max-width:520px){ .wrap{padding:0 16px} .steps{grid-template-columns:1fr} h1{text-shadow:-1px 0 rgba(255,46,136,.55), 1px 0 rgba(25,230,240,.55)} }
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} .item,.btn{transition:none} }
+
+/* =====================================================================================
+   Case-study pages (work/*.html): they keep their own inline print stylesheet; these rules
+   restyle them on screen only, so "print to PDF" still gives the light A4 page.
+   ===================================================================================== */
+@media screen{
+  .page{width:auto; max-width:900px; min-height:0; margin:0 auto; padding:36px 28px 40px; background:transparent;
+    font-size:16px; line-height:1.6}
+  .page > p:first-child a{font:500 13px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--cyan) !important;
+    text-decoration:none}
+  .page header{border-bottom:0; padding-bottom:18px; margin-bottom:22px; position:relative}
+  .page header::after{content:""; position:absolute; left:0; right:0; bottom:0; height:2px;
+    background:linear-gradient(90deg, var(--cyan) 0 70%, var(--magenta) 70% 78%, transparent 78%)}
+  .page .kicker{font:500 13px var(--mono); letter-spacing:.12em}
+  .page h1{font-size:clamp(26px,3.6vw,38px); margin:10px 0 10px}
+  .page .sub{font-size:17px; color:var(--muted)}
+  .page h2{font:600 15px var(--display); letter-spacing:.14em; color:var(--acid); margin:30px 0 10px}
+  .page h2::before{content:"// "; color:var(--magenta)}
+  .page p{margin:0 0 12px; max-width:68ch}
+  .page ul{margin:0 0 12px; padding-left:20px} .page li{margin-bottom:6px} .page li::marker{color:var(--cyan)}
+  .page strong{color:#fff}
+  .page figure{margin:18px 0 8px}
+  .page figure img,.page .two img{border:1px solid var(--edge); background:#0A0C14}
+  .page .light img{background:#fff}
+  .page .two{gap:12px}
+  .page figcaption{font-size:13px; color:var(--muted); margin-top:8px}
+  .page .grid{gap:12px; margin:18px 0}
+  .page .stat{padding:13px 14px; --cut:10px}
+  .page .stat b{font:700 24px/1.2 var(--display); color:var(--acid)}
+  .page .stat span{font-size:13px; color:var(--muted)}
+  .page table{font-size:15px; margin:6px 0 12px}
+  .page th,.page td{padding:9px 10px; border-bottom:1px solid var(--line)}
+  .page th{font:500 12px var(--mono); letter-spacing:.1em; color:var(--cyan)}
+  .page td.mono,.page .mono{color:#D5DCF3}
+  .page .limits{border-left:3px solid var(--magenta); background:rgba(255,46,136,.06); padding:16px 18px; margin:22px 0 6px}
+  .page .limits h2{color:var(--magenta)} .page .limits h2::before{content:"! "; color:var(--magenta)}
+  .page footer{margin-top:28px; padding:14px 0 0; border-top:1px solid var(--line); font-size:12px}
+  .page footer strong{color:var(--text)}
+}
+@media screen and (max-width:820px){ .page{padding:22px 16px 32px} .page .grid{grid-template-columns:repeat(2,1fr)} }
