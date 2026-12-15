@@ -14,10 +14,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
 <link rel="stylesheet" href="cyber.css">
+<link rel="modulepreload" href="vendor/three/three.min.js">
 </head>
 <body>
+<canvas id="board" class="board-canvas" aria-hidden="true"></canvas>
+<div class="board-scrim" aria-hidden="true"></div>
 
 <nav><div class="wrap">
   <a class="brand" href="#"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30" style="vertical-align:-8px;margin-right:10px" aria-hidden="true"><path d="M4.5 0.5 L31.5 0.5 L31.5 27.5 L27.5 31.5 L0.5 31.5 L0.5 4.5 Z" fill="#0D0F17" stroke="#19E6F0" stroke-width="1.0"/><g transform="translate(2.95817 9.875) scale(0.0465779)"><path d="M68 0 L275 0 L275 263 L206 263 L206 183 L86 263 L0 263 L0 58 Z M106 62 L206 62 L206 110 L68 198 L68 90 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M292 0 L360 0 L360 263 L292 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M493 0 L560 0 L560 263 L493 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M360 100 L443 100 Q480 108 480 163 L360 163 Z" fill="#3BFFA8" fill-rule="evenodd"/></g></svg>Ahmed_Hani <span>PCB // FIRMWARE // IoT</span></a>
@@ -26,7 +28,7 @@
 </div></nav>
 
 <main class="wrap">
-  <div class="hero">
+  <div class="hero" data-board="hero">
     <div>
       <div class="kicker">PCB design · Embedded firmware · IoT</div>
       <h1>From schematic to a <em>working</em>, fabricated board.</h1>
@@ -37,11 +39,9 @@
         <a class="btn ghost" href="#work">See the work</a>
       </div>
     </div>
-    <div class="stage">
-      <model-viewer src="3d/daq-24bit.glb" poster="img/hero-poster.jpg" alt="Rotatable 3D model of a 24-bit USB data acquisition board"
-        camera-controls auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" interaction-prompt="none"
-        camera-orbit="-30deg 58deg auto" field-of-view="24deg" shadow-intensity="0.8" exposure="1.05" environment-image="neutral" loading="eager"></model-viewer>
-      <span class="hint">24-bit USB DAQ — drag to rotate</span>
+    <div class="board-window" aria-hidden="true">
+      <span class="ref">U1</span>
+      <span class="hint">Click the board to send a pulse</span>
     </div>
   </div>
 
@@ -52,7 +52,7 @@
     <div><b>14</b><span>field failures fixed in firmware</span></div>
   </div>
 
-  <section id="services">
+  <section id="services" data-board="services">
     <h2>Services</h2>
     <p class="sec-sub">Fixed-price where the scope is clear. Every delivery includes the source files, not just outputs.</p>
     <div class="services">
@@ -78,7 +78,7 @@
     </div>
   </section>
 
-  <section id="work">
+  <section id="work" data-board="work">
     <h2>Selected work</h2>
     <p class="sec-sub">Real boards with real numbers. Each case study says plainly what was built, what was measured, and what is still open.</p>
     <div class="work">
@@ -101,7 +101,7 @@
     </div>
   </section>
 
-  <section id="boards">
+  <section id="boards" data-board="boards">
     <h2>Boards in 3D</h2>
     <p class="sec-sub">Exported straight from the board files. Drag to rotate, scroll or pinch to zoom.</p>
     <div class="gallery">
@@ -114,14 +114,13 @@
         <button data-src="3d/flow.glb" aria-pressed="false">Gas flow control<small>44 parts · fabricated</small></button>
         <button data-src="3d/fan-ignition.glb" aria-pressed="false">Fan &amp; ignition<small>51 parts · fabricated</small></button>
       </div>
-      <div class="stage">
-        <model-viewer id="mv" src="3d/daq-24bit.glb" alt="Rotatable 3D model of the selected board" camera-controls
-          camera-orbit="-30deg 58deg auto" field-of-view="17deg" shadow-intensity="0.8" exposure="1.05" environment-image="neutral" loading="lazy"></model-viewer>
+      <div class="stage viewer" id="viewer" role="img" aria-label="Rotatable 3D model of the selected board">
+        <span class="viewer-status" role="status" aria-live="polite"></span>
       </div>
     </div>
   </section>
 
-  <section id="process">
+  <section id="process" data-board="process">
     <h2>How a project runs</h2>
     <p class="sec-sub">Short loops, written decisions, and a board you can hold at the end.</p>
     <div class="steps">
@@ -132,7 +131,7 @@
     </div>
   </section>
 
-  <section>
+  <section data-board="contact">
     <div class="contact">
       <div><h2>Have a board to build or check?</h2><p>Send the requirements or the schematic.</p></div>
       <a class="btn" href="https://www.upwork.com/freelancers/~01e4284d3324532310">Contact me on Upwork</a>
@@ -158,11 +157,24 @@ for (const [id, make, label] of figures) {
   catch (e) { el.hidden = true; read.hidden = true; }   // the page works without the figures
 }
 </script>
-<script>
-document.querySelectorAll('.picker button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.picker button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  document.getElementById('mv').src = b.dataset.src;
+<script type="module">
+// "Boards in 3D": one three.js viewer, loaded when the section comes near the screen.
+import { mountViewer } from './js/viewer.js';
+const stage = document.getElementById('viewer');
+const buttons = [...document.querySelectorAll('.picker button')];
+const viewer = mountViewer(stage, stage.querySelector('.viewer-status'));
+const chosen = () => buttons.find(b => b.getAttribute('aria-pressed') === 'true');
+buttons.forEach(b => b.addEventListener('click', () => {
+  buttons.forEach(x => x.setAttribute('aria-pressed', x === b));
+  viewer?.load(b.dataset.src);
 }));
+const io = new IntersectionObserver(([e]) => {
+  if (!e.isIntersecting) return;
+  io.disconnect();
+  viewer?.load(chosen().dataset.src);
+}, { rootMargin: '600px 0px' });
+io.observe(stage);
 </script>
+<script type="module" src="js/board.js"></script>
 </body>
 </html>
