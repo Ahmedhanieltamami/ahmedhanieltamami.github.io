@@ -8,7 +8,7 @@
   --sans:"IBM Plex Sans",system-ui,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,monospace;
   --cut:14px;
-  --panel:var(--plate);   /* plate fill; translucent while the board is drawn behind the page */
+  --panel:var(--plate);
   /* names the older inline styles still read */
   --bg:var(--void); --surface:var(--plate); --hairline:var(--line); --rule:var(--edge);
   --accent:var(--cyan); --accent-soft:rgba(25,230,240,.08); --stage:#0A0C14;
@@ -84,21 +84,18 @@ h1 em{font-style:normal; color:var(--acid); text-shadow:none}
   color:var(--cyan); pointer-events:none}
 .hint::before{content:"> "; color:var(--magenta)}
 
-/* ---- the board behind the page (js/board.js) ---- */
+/* ---- the page on the circuit board (js/board.js) ----
+   board.js lays the page flat on a three.js board (CSS3DRenderer), so the text stays text and the links stay links.
+   Cards, work items, steps and the contact plate become modules soldered onto the board. */
 .board-canvas{position:fixed; left:0; top:0; width:100%; height:100vh; height:100lvh; z-index:0; display:block;
-  pointer-events:none; opacity:0; transition:opacity 1.4s ease}
+  pointer-events:none; opacity:0; transition:opacity 1.2s ease}
 .board-on .board-canvas{opacity:1}
-main,footer{position:relative; z-index:1}
-.board-on{--panel:rgba(12,14,22,.8)}
-.board-on .card,.board-on .item,.board-on .contact,.board-on .facts{-webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px)}
-/* after the hero, the column the text sits in is dimmed (js/board.js sets --scrim from 0 to 1) */
-.board-scrim{position:fixed; inset:0; z-index:0; pointer-events:none; opacity:0;
-  background:linear-gradient(90deg, rgba(7,8,13,.1), rgba(7,8,13,.5) 24%, rgba(7,8,13,.5) 76%, rgba(7,8,13,.1))}
-.board-on .board-scrim{opacity:var(--scrim,0)}
-.board-on .step{padding:14px 16px 18px; background:var(--panel); -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px)}
-.board-on .hero > div:first-child{text-shadow:0 1px 14px var(--void), 0 0 2px var(--void)}
-.board-on .hero h1{text-shadow:-2px 0 rgba(255,46,136,.55), 2px 0 rgba(25,230,240,.55), 0 2px 18px var(--void)}
-.board-on .sec-sub,.board-on section > h2{text-shadow:0 1px 12px var(--void), 0 0 2px var(--void)}
+.board-3d{scroll-behavior:auto}
+.css3d{position:fixed; left:0; top:0; z-index:1}
+.board-3d .step{padding:14px 16px 18px; background:var(--plate)}
+.board-3d .stage.viewer{background:none; cursor:grab}
+.board-3d .stage.viewer:active{cursor:grabbing}
+.board-3d .item:hover{transform:none}
 /* hero: an inspection frame; the board puts U1 in the middle of it */
 .board-window{position:relative; height:440px; pointer-events:none; --b:rgba(25,230,240,.75);
   background:
@@ -108,8 +105,8 @@ main,footer{position:relative; z-index:1}
     linear-gradient(var(--b),var(--b)) right bottom/22px 1px, linear-gradient(var(--b),var(--b)) right bottom/1px 22px;
   background-repeat:no-repeat}
 .board-window .ref{position:absolute; left:14px; top:10px; font:500 12px var(--mono); letter-spacing:.08em; color:var(--acid)}
-html:not(.board-on) .board-window{background:url(img/01-daq-board-firmware.jpg) center/cover; border:1px solid var(--edge)}
-html:not(.board-on) .board-window > *{display:none}
+html:not(.board-3d) .board-window{background:url(img/01-daq-board-firmware.jpg) center/cover; border:1px solid var(--edge)}
+html:not(.board-3d) .board-window > *{display:none}
 /* "Boards in 3D" viewer */
 .viewer{height:520px}
 .viewer-canvas{display:block; width:100%; height:100%; cursor:grab}

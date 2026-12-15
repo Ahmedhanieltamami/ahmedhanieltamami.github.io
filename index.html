@@ -19,7 +19,6 @@
 </head>
 <body>
 <canvas id="board" class="board-canvas" aria-hidden="true"></canvas>
-<div class="board-scrim" aria-hidden="true"></div>
 
 <nav><div class="wrap">
   <a class="brand" href="#"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30" style="vertical-align:-8px;margin-right:10px" aria-hidden="true"><path d="M4.5 0.5 L31.5 0.5 L31.5 27.5 L27.5 31.5 L0.5 31.5 L0.5 4.5 Z" fill="#0D0F17" stroke="#19E6F0" stroke-width="1.0"/><g transform="translate(2.95817 9.875) scale(0.0465779)"><path d="M68 0 L275 0 L275 263 L206 263 L206 183 L86 263 L0 263 L0 58 Z M106 62 L206 62 L206 110 L68 198 L68 90 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M292 0 L360 0 L360 263 L292 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M493 0 L560 0 L560 263 L493 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M360 100 L443 100 Q480 108 480 163 L360 163 Z" fill="#3BFFA8" fill-rule="evenodd"/></g></svg>Ahmed_Hani <span>PCB // FIRMWARE // IoT</span></a>
@@ -103,7 +102,7 @@
 
   <section id="boards" data-board="boards">
     <h2>Boards in 3D</h2>
-    <p class="sec-sub">Exported straight from the board files. Drag to rotate, scroll or pinch to zoom.</p>
+    <p class="sec-sub">Exported straight from the board files. Drag a board to turn it.</p>
     <div class="gallery">
       <div class="picker" role="group" aria-label="Choose a board">
         <button data-src="3d/daq-24bit.glb" aria-pressed="true">24-bit USB DAQ<small>277 parts · fabricated</small></button>
@@ -156,24 +155,6 @@ for (const [id, make, label] of figures) {
   try { make(el, { label, theme: 'dark', intensity: 0.6, onRead: t => { read.textContent = t === 'rest' ? '' : t; } }); }
   catch (e) { el.hidden = true; read.hidden = true; }   // the page works without the figures
 }
-</script>
-<script type="module">
-// "Boards in 3D": one three.js viewer, loaded when the section comes near the screen.
-import { mountViewer } from './js/viewer.js';
-const stage = document.getElementById('viewer');
-const buttons = [...document.querySelectorAll('.picker button')];
-const viewer = mountViewer(stage, stage.querySelector('.viewer-status'));
-const chosen = () => buttons.find(b => b.getAttribute('aria-pressed') === 'true');
-buttons.forEach(b => b.addEventListener('click', () => {
-  buttons.forEach(x => x.setAttribute('aria-pressed', x === b));
-  viewer?.load(b.dataset.src);
-}));
-const io = new IntersectionObserver(([e]) => {
-  if (!e.isIntersecting) return;
-  io.disconnect();
-  viewer?.load(chosen().dataset.src);
-}, { rootMargin: '600px 0px' });
-io.observe(stage);
 </script>
 <script type="module" src="js/board.js"></script>
 </body>
