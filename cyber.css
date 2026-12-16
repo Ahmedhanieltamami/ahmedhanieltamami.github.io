@@ -180,6 +180,8 @@ section[id] > h2::before{content:"0" counter(sec) " //"; display:block; font:500
 .card li{margin-bottom:5px; padding-left:18px; position:relative}
 .card li::before{content:""; position:absolute; left:0; top:.62em; width:8px; height:2px; background:var(--cyan)}
 .price{font:500 14px var(--mono); letter-spacing:.04em; color:var(--acid); margin-top:16px; display:block}
+/* Selected work lies across the board: four cases to a row, two rows */
+.block.wide .work{grid-template-columns:repeat(4,1fr)}
 .card .note{margin:16px 0 0; padding-top:12px; border-top:1px solid var(--line); font:500 12.5px/1.55 var(--mono); color:var(--cyan)}
 .fig{margin:-10px -10px 14px; aspect-ratio:5/4; border-bottom:1px solid var(--line);
   --hairline-plate:var(--plate); --hairline-hi:var(--cyan); --hairline-edge:#D5DCF3;

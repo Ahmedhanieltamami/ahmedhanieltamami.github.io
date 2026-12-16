@@ -6,7 +6,7 @@ Regenerate 3D models: `python ../tools/export_glb.py` then compress with gltf-tr
 
 ## The home page as a circuit board
 
-`js/board.js` draws the home page as a circuit board with three.js. The hero stays the page itself, over the board, with U1 in its inspection frame. Scrolling flies the camera from U1 to the sections. Each section lies on the board as a block, turned a different way. The blocks are the real HTML, drawn flat by CSS3DRenderer under the same camera, so text stays selectable and links and buttons still work. The board around them (traces, parts, current pulses) is generated from where the blocks land, so it fits any window size.
+`js/board.js` draws the home page as a circuit board with three.js. The hero stays the page itself, over the board, with U1 in its inspection frame. Scrolling flies the camera from U1 to the sections. The sections lie on the board as blocks, apart from each other in a ring around U1, each turned a quarter from the one before. The blocks are the real HTML, drawn flat by CSS3DRenderer under the same camera, so text stays selectable and links and buttons still work. The board around them (traces, parts, current pulses) is generated from where the blocks land, so it fits any window size.
 
 - The figures in the Services cards and the photos in the Work cards are not drawn on the cards: each card has a projector, and hovering the card (or tapping it once on a touch screen) projects its figure or photo as a hologram.
 - A bus of traces joins each section to the next. Between sections the camera rides that bus with a packet of current, at a pace set by the scroll.

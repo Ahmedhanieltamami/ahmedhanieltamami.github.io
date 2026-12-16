@@ -21,13 +21,16 @@ const {
 const S = 0.1;            // board units per CSS pixel
 const PITCH = 58;         // camera elevation while reading a block (degrees)
 const FOV = 36;
-const LIFT = 0.8;         // module thickness: the HTML rests on top of the modules
+const LIFT = 0.8;
+// U1 and the parts around it (memory, power stage, title block) keep this area; the sections stay outside it.
+const KEEP = { x0: -100, z0: -125, x1: 105, z1: 50 };         // module thickness: the HTML rests on top of the modules
 const EDGE = 3.4, CLEAR = 0.42, CELL = 0.5;
 // The sections, in scroll order, and which way each one lies on the board (degrees; 0 reads north to south).
+// Each turns a quarter from the one before, so the tour runs in a loop around U1: east, south, west, north.
 const TOUR = [
   { find: () => document.getElementById('services'), yaw: 0, ref: 'M1' },
-  { find: () => document.getElementById('work'), yaw: 90, ref: 'M2' },
-  { find: () => document.getElementById('boards'), yaw: 0, ref: 'M3' },
+  { find: () => document.getElementById('work'), yaw: 270, ref: 'M2', wide: true },
+  { find: () => document.getElementById('boards'), yaw: 180, ref: 'M3' },
   { find: () => document.getElementById('process'), yaw: 90, ref: 'M4' },
   { find: () => document.querySelector('.contact')?.closest('section'), yaw: 0, ref: 'M5', footer: true },
 ];
@@ -144,24 +147,35 @@ function frame(b) {
   b.poly = (r, cut) => [[r.x + cut, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h - cut], [r.x + r.w - cut, r.y + r.h], [r.x, r.y + r.h], [r.x, r.y + cut]]
     .map(([x, y]) => b.toW(x, y));
 }
-// A staircase with room between the blocks: each block starts a long run past the end of the one before and off
-// to the side, turned the way TOUR says, so the bus that joins them (and the camera that rides it) has a way to go.
+// Each block starts a run past the end of the one before and off to the side, turned the way TOUR says. The run
+// grows until the block stays clear of every block before it and of U1's parts, so the sections lie apart from
+// each other, around U1, and the buses between them (which the camera rides) have a way to go.
 function placeBlocks(blocks, g) {
+  const placed = [];
+  const box = (s, d, w, h) => {
+    const r = [d[1], -d[0]], e = [s[0] + d[0] * h, s[1] + d[1] * h];
+    const xs = [s[0] + r[0] * w / 2, s[0] - r[0] * w / 2, e[0] + r[0] * w / 2, e[0] - r[0] * w / 2];
+    const zs = [s[1] + r[1] * w / 2, s[1] - r[1] * w / 2, e[1] + r[1] * w / 2, e[1] - r[1] * w / 2];
+    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  };
+  const meets = (a, b, m) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.z0 < b.z1 + m && a.z1 > b.z0 - m;
   let prev = null;
   for (const b of blocks) {
     b.w = b.wpx * S; b.h = b.hpx * S;
     const a = b.yaw * DEG, d = [Math.round(Math.sin(a)), Math.round(Math.cos(a))];
     let s;
-    if (!prev) s = [-30, g.first];
-    else if (b.yaw === prev.yaw) s = [prev.e[0] + prev.d[0] * g.run * 2, prev.e[1] + prev.d[1] * g.run * 2];
-    else {
-      const k = b.w / 2 + g.run;
+    if (!prev) s = [KEEP.x1 + g.side + b.w / 2, KEEP.z1 - 35];
+    else for (let run = g.run; run < 1200; run += 4) {
+      const k = (b.yaw === prev.yaw ? 0 : b.w / 2) + run;
       s = [prev.e[0] + prev.d[0] * k + d[0] * g.side, prev.e[1] + prev.d[1] * k + d[1] * g.side];
+      const r = box(s, d, b.w, b.h);
+      if (!placed.some(p => meets(r, p, g.gap)) && !meets(r, KEEP, g.gap * 0.6)) break;
     }
     b.s = s; b.e = [s[0] + d[0] * b.h, s[1] + d[1] * b.h];
     b.c = [(s[0] + b.e[0]) / 2, (s[1] + b.e[1]) / 2];
     frame(b);
     Object.assign(b, b.rect({ x: 0, y: 0, w: b.wpx, h: b.hpx }));
+    placed.push({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 });
     prev = b;
   }
 }
@@ -635,12 +649,12 @@ function buildLayout(M, budget) {
       L.pads.push({ x: lx - o[0], z: lz - o[1], sx: ax ? 0.85 : 1.1, sz: ax ? 1.1 : 0.85 }, { x: lx + o[0], z: lz + o[1], sx: ax ? 0.85 : 1.1, sz: ax ? 1.1 : 0.85 });
       markRect(lx - 1.4, lz - 1.4, lx + 1.4, lz + 1.4); shadow(lx, lz, 3, 3, 0.7);
     });
-    const [ux, uz] = b.toW(b.wpx / 2, b.hpx + 160);
+    const [ux, uz] = b.toW(b.wpx * 0.82, b.hpx + 150);
     const p = spot(9, 9, ux, uz, 30, 1.5);
     if (p) U9 = ic({ x: snapX(p[0]), z: snapZ(p[1]), w: 4.9, d: 3.9, n: [4, 0], pitch: 1.27, h: 1.5, pinLen: 1.0, ref: 'U9' });
     break;
   }
-  // USB-C: J1 on the north edge near U1 (USB data and VBUS), J2 on the south edge under the last block.
+  // USB-C J2 on the board edge (north or south) nearest the last block; the contact block plugs into it.
   const lastB = blocks[blocks.length - 1];
   function usbc(ref, x, south) {
     const z = south ? B.z1 - 4.2 : B.z0 + 4.2, k = south ? -1 : 1;      // k: into the board
@@ -653,10 +667,10 @@ function buildLayout(M, budget) {
     return {
       x, z,
       port: n0 => { const e = [snapX((jx(n0) + jx(n0 + 1)) / 2), z + k * 5.0]; return { e, c: [e[0], snapZ(e[1] + k * 3.2)], N: [0, k] }; },
-      vbus: sx => { const e = [snapX(x + sx * 4.3), z + k * 4.9]; return { e, c: [e[0], snapZ(z + k * 8.2)], N: [0, k] }; },
     };
   }
-  const J1 = usbc('J1', snapX(40), false), J2 = usbc('J2', snapX(centre(lastB)[0]), true);
+  const j2South = B.z1 - lastB.z1 < lastB.z0 - B.z0;
+  const J2 = usbc('J2', snapX(lastB.x0 + (lastB.x1 - lastB.x0) * 0.8), j2South);
 
   /* ---------------- nets ---------------- */
   const pickSide = (chip, t) => {
@@ -673,34 +687,37 @@ function buildLayout(M, budget) {
       { w: 0.7, kind: 1, dir: -1, speed: 13, period: 64, trail: 9, gain: 1.15, burst: 0.25, name: 'supply' });
     if (lanes && lanes[2]) { const t = lanes[2]; t.period = t.len + 40; t.burst = 0; t.gain = 1.4; lit(t); }
   }
-  // USB 2.0 pair from U1 to the receptacle (before the fan-outs, so its pins are not boxed in)
-  {
-    const usb = bus(chipPort(U1, 'N', 2, 0.5, 1), J1.port(7), 2, 0.5,
-      { w: 0.26, kind: 2, dir: -1, speed: 46, exact: true, trail: 4, gain: 1.35, burst: 0, endPad: false, name: 'usb' });
-    if (usb && usb.length === 2) { const P = Math.max(usb[0].len, usb[1].len) + 60; usb.forEach(t => { t.period = P; t.phase = 0; }); lit(usb[0]); }
+  if (memory) {
+    const m = bus(chipPort(U1, 'N', 8, 1.0, -0.5), edgePort(memory, facing(memory, [U1.x, U1.z], ['L', 'R']), 8, 1.0), 8, 1.0, { speed: 34, endVia: true, name: 'memory' });
+    if (m && m[3]) { const t = m[3]; t.period = t.len + 30; t.burst = 0; t.gain = 1.3; lit(t); }
   }
-  if (memory) bus(chipPort(U1, 'N', 8, 1.0, -0.5), edgePort(memory, facing(memory, [U1.x, U1.z], ['L', 'R']), 8, 1.0), 8, 1.0, { speed: 34, endVia: true, name: 'memory' });
   // fan-outs that dive into via fields north and west of U1
   bus(chipPort(U1, 'N', 10, 1.0, 0.5), field(U1.x + 22, U1.z - 44, [0, 1]), 10, 1.0, { speed: 30, endVia: true, name: 'north field' });
   bus(chipPort(U1, 'W', 6, 1.0, 0), field(U1.x - 46, U1.z + 6, [1, 0]), 6, 1.0, { kind: 3, speed: 26, endVia: true, name: 'west field' });
   // U1 into the first block, and each block into the next: from the middle of one block's foot to the middle of the
   // next one's head. The camera rides these buses between sections.
   const bottomSide = b => Object.keys(SIDE_N).find(k => SIDE_N[k][0] === b.d[0] && SIDE_N[k][1] === b.d[1]);
-  if (blocks[0]) bus(chipPort(U1, 'S', 6, 1.0), edgePort(outer(blocks[0]), topSide(blocks[0]), 6, 1.0, 0.5), 6, 1.0,
-    { speed: 30, ride: 0, name: 'U1-' + blocks[0].ref });
+  if (blocks[0]) {
+    const to = edgePort(outer(blocks[0]), topSide(blocks[0]), 6, 1.0, 0.5);
+    bus(chipPort(U1, pickSide(U1, to.c), 6, 1.0, 0.4), to, 6, 1.0, { speed: 30, ride: 0, name: 'U1-' + blocks[0].ref });
+  }
+  // A bus leaves the middle of a block's foot, except at the block with the LEDs: there it leaves between the page's
+  // left edge and the first LED. The tour turns left at every block, so the next block lies that way, and U9 feeds
+  // the LEDs from the other side without crossing it.
+  const footBias = a => {
+    if (a !== ledBlock || !L.leds.length) return 0.5;
+    const o = outer(a), st = a.stepsL[0], p = a.toW((st.x + st.w + 10) * 0.45, a.hpx), k = a.d[0] !== 0 ? 1 : 0;
+    const lo = k ? o.z0 : o.x0, hi = k ? o.z1 : o.x1;
+    return clamp((p[k] - lo) / (hi - lo), 0.08, 0.92);
+  };
   for (let i = 0; i + 1 < blocks.length; i++) {
     const a = blocks[i], b = blocks[i + 1];
-    bus(edgePort(outer(a), bottomSide(a), 4, 1.1, 0.5), edgePort(outer(b), topSide(b), 4, 1.1, 0.5), 4, 1.1,
-      { speed: 24, ride: i + 1, name: a.ref + '-' + b.ref });
+    bus(edgePort(outer(a), bottomSide(a), 6, 1.1, footBias(a)), edgePort(outer(b), topSide(b), 6, 1.1, 0.5), 6, 1.1,
+      { w: 0.34, gain: 1.2, speed: 24, ride: i + 1, name: a.ref + '-' + b.ref });
   }
   {
     const o = outer(lastB);
-    bus(edgePort(o, 'B', 2, 0.5, clamp((J2.x - o.x0) / (o.x1 - o.x0), 0.2, 0.8)), J2.port(4), 2, 0.5, { w: 0.26, kind: 2, speed: 30, burst: 0.4, endPad: false, name: 'contact-J2' });
-  }
-  // VBUS from the receptacle to the power stage
-  if (power) {
-    const lanes = bus(J1.vbus(1), edgePort(power, facing(power, [J1.x, J1.z]), 1, 1, 0.5), 1, 1, { w: 1.6, kind: 1, dir: 1, speed: 15, trail: 8, gain: 1.2, burst: 0, name: 'vbus' });
-    if (lanes && lanes[0]) { lanes[0].period = lanes[0].len + 50; lit(lanes[0]); }
+    bus(edgePort(o, j2South ? 'B' : 'T', 2, 0.5, 0.8), J2.port(4), 2, 0.5, { w: 0.26, kind: 2, speed: 30, burst: 0.4, endPad: false, name: 'contact-J2' });
   }
   // LED lanes from U9; pulses reach D1, D2, D3, D4 in turn
   if (U9) L.leds.forEach(l => {
@@ -1003,7 +1020,7 @@ void main() {
     float r = -1e4;
     for (int i = 0; i < 6; i++) if (abs(float(i) - vRide.x) < 0.5) r = uRide[i];
     float d = r - (vDist - vRide.y);
-    glow += c * (d >= 0.0 ? exp(-d / 10.0) * 1.4 + exp(-d * 1.2) * 4.0 : exp(d * 1.2) * 4.0);
+    glow += c * (d >= 0.0 ? exp(-d / 24.0) * 1.7 + exp(-d * 1.2) * 4.0 : exp(d * 1.2) * 4.0);   // the packet and its tail
   }
   float reveal = bootMask(vW);
   vec3 col = base * reveal + (glow * reveal + c * bootRing(vW) * 3.0) * cu;
@@ -1350,12 +1367,12 @@ async function start() {
   /* one build: lay the blocks out, then the board around them */
   function build() {
     const t0 = performance.now();
-    placeBlocks(blocks, PW < 700 ? { first: 80, run: 34, side: 40 } : { first: 105, run: 46, side: 64 });
+    placeBlocks(blocks, PW < 700 ? { run: 44, side: 50, gap: 44 } : { run: 70, side: 80, gap: 70 });
     worldBlocks(blocks);
     for (const b of blocks) { b.group.position.set(b.c[0], LIFT, b.c[1]); b.group.rotation.y = b.yaw * DEG; placeHolos(b); }
-    const x0 = Math.min(-150, ...blocks.map(b => b.x0)), x1 = Math.max(130, ...blocks.map(b => b.x1));
-    const z1 = Math.max(...blocks.map(b => b.z1));
-    B = { x0: x0 - 46, x1: x1 + 46, z0: -190, z1: z1 + 46, r: 4 };
+    const x0 = Math.min(KEEP.x0, ...blocks.map(b => b.x0)), x1 = Math.max(KEEP.x1, ...blocks.map(b => b.x1));
+    const z0 = Math.min(KEEP.z0, ...blocks.map(b => b.z0)), z1 = Math.max(KEEP.z1, ...blocks.map(b => b.z1));
+    B = { x0: x0 - 46, x1: x1 + 46, z0: z0 - 46, z1: z1 + 46, r: 4 };
     const area = (B.x1 - B.x0) * (B.z1 - B.z0);
     const small = PW < 700 || coarse;
     const L = buildLayout({ blocks }, {
@@ -1392,7 +1409,7 @@ async function start() {
   };
   function readShot(b, u) {
     const y = b.yTop + (b.yBot - b.yTop) * clamp(u, 0, 1), T = b.toW(b.wpx / 2, y);
-    return { T, yaw: b.yaw * DEG, pitch: PITCH * DEG, dist: Dread };
+    return { T, yaw: b.yaw * DEG, pitch: PITCH * DEG, dist: Dread * (b.isWide ? Math.max(1, (b.wpx + 140) / W) : 1) };
   }
   // Between two shots the camera rises a little and turns, then comes down on the next block. The point it looks
   // at leaves with tangent ma and arrives with tangent mb (the reading motion on either side), so there is no jolt.
@@ -1589,8 +1606,12 @@ async function start() {
   function layout() {
     PW = html.clientWidth;
     sizeRenderer();
-    const bw = Math.min(1120, PW) + 'px';
-    for (const b of blocks) b.el.style.width = bw;
+    const bw = Math.min(1120, PW);
+    for (const b of blocks) {
+      const wide = b.isWide = b.wide && PW >= 1400;       // four across only where the row still reads at full size
+      b.el.classList.toggle('wide', wide);
+      b.el.style.width = (wide ? 1480 : bw) + 'px';
+    }
     cssRenderer.render(cssScene, view);                 // attaches the blocks, so they can be measured
     blocks.forEach(measureBlock);
     world = build();
