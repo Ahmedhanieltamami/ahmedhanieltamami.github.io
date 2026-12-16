@@ -16,8 +16,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cyber.css">
 <link rel="modulepreload" href="vendor/three/three.min.js">
+<script>
+// The loading screen shows while the 3D board is built (js/board.js ends it on the board's first frame). Without
+// JavaScript it never shows; if the board has not started in 20 s, the plain page shows instead.
+document.documentElement.classList.add('booting');
+setTimeout(function () { document.documentElement.classList.remove('booting'); }, 20000);
+</script>
 </head>
 <body>
+<div class="boot" aria-hidden="true" style="--done:.04">
+  <div class="boot-chip"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true"><path d="M4.5 0.5 L31.5 0.5 L31.5 27.5 L27.5 31.5 L0.5 31.5 L0.5 4.5 Z" fill="#0D0F17" stroke="#19E6F0" stroke-width="1.0"/><g transform="translate(2.95817 9.875) scale(0.0465779)"><path d="M68 0 L275 0 L275 263 L206 263 L206 183 L86 263 L0 263 L0 58 Z M106 62 L206 62 L206 110 L68 198 L68 90 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M292 0 L360 0 L360 263 L292 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M493 0 L560 0 L560 263 L493 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M360 100 L443 100 Q480 108 480 163 L360 163 Z" fill="#3BFFA8" fill-rule="evenodd"/></g></svg></div>
+  <p class="boot-title">Powering up the board</p>
+  <div class="boot-trace"><div class="boot-fill"><i></i></div></div>
+  <ol class="boot-log">
+    <li data-step="engine" class="now"><span>Loading the 3D engine</span><i></i><b></b></li>
+    <li data-step="fonts"><span>Loading fonts</span><i></i><b></b></li>
+    <li data-step="route"><span>Routing the board</span><i></i><b></b></li>
+    <li data-step="shaders"><span>Compiling shaders</span><i></i><b></b></li>
+  </ol>
+</div>
 <canvas id="board" class="board-canvas" aria-hidden="true"></canvas>
 
 <nav><div class="wrap">
@@ -83,28 +100,28 @@
     <h2>Selected work</h2>
     <p class="sec-sub">Real boards with real numbers. Each case study says plainly what was built, what was measured, and what is still open.</p>
     <div class="work">
-      <a class="item" href="work/03-24bit-daq.html"><img src="img/01-daq-board-firmware.jpg" alt="24-bit USB DAQ board render" loading="lazy">
+      <a class="item" href="work/03-24bit-daq.html"><img src="img/01-daq-board-firmware.jpg" alt="24-bit USB DAQ board render" loading="lazy" decoding="async">
         <div><h3>24-bit USB DAQ — board and firmware</h3><p>Six differential inputs digitised to 24 bits, three analog outputs and sixteen digital I/O, streamed to a PC over USB with no bridge chip. The switching supply sits in the corner furthest from the analog inputs. Fabricated and running.</p>
           <ul class="specs"><li><b>277</b>parts</li><li><b>1,342</b>tracks, 2 layers</li><li><b>~3,700</b>lines of C</li></ul></div></a>
-      <a class="item" href="work/05-industrial-controller.html"><img src="img/02-industrial-controller.jpg" alt="Industrial controller board render" loading="lazy">
+      <a class="item" href="work/05-industrial-controller.html"><img src="img/02-industrial-controller.jpg" alt="Industrial controller board render" loading="lazy" decoding="async">
         <div><h3>319-part industrial controller</h3><p>Runs a parking lane from a roadside cabinet on 24 V: loop detectors, card readers, barrier, lights, ticket printer and voice prompts. Converted from Proteus to KiCad in seven sheets, then the V7 board around an STM32F407.</p>
           <ul class="specs"><li><b>319</b>parts</li><li><b>2,381</b>tracks, 292 vias</li><li><b>0</b>unrouted</li></ul></div></a>
-      <a class="item" href="work/01-gas-instrument-board-set.html"><img src="img/03-gas-analyser-6-boards.jpg" alt="Four of the six gas analyser boards" loading="lazy">
+      <a class="item" href="work/01-gas-instrument-board-set.html"><img src="img/03-gas-analyser-6-boards.jpg" alt="Four of the six gas analyser boards" loading="lazy" decoding="async">
         <div><h3>Six-board gas analyser electronics</h3><p>Signal front end, flow control, heater, fan and ignition, seven-channel temperature sensing and the interconnect, all by one engineer. Two layers by cost target, so the ground returns carried the design.</p>
           <ul class="specs"><li><b>6 of 6</b>fabricated</li><li><b>420</b>parts</li><li><b>3,234</b>tracks</li></ul></div></a>
-      <a class="item" href="work/06-gas-chromatograph-system.html"><img src="img/04-gas-chromatograph-system.jpg" alt="3D model of a rack-mounted gas chromatograph" loading="lazy">
+      <a class="item" href="work/06-gas-chromatograph-system.html"><img src="img/04-gas-chromatograph-system.jpg" alt="3D model of a rack-mounted gas chromatograph" loading="lazy" decoding="async">
         <div><h3>Gas chromatograph — system design</h3><p>Two flame-ionisation detectors, hydrogen fuel, five mass-flow controllers and a column oven in one 3U rack unit. Flame-out, over-temperature and hydrogen shut-off are designed to work in hardware, whatever the firmware does. Layout in progress.</p>
           <ul class="specs"><li><b>455</b>parts, detector board</li><li><b>12</b>schematic sheets</li><li><b>50</b>wiring connections</li></ul></div></a>
-      <a class="item" href="work/04-controller-reliability.html"><img src="img/05-firmware-14-fixes.jpg" alt="14 field failures fixed" loading="lazy">
+      <a class="item" href="work/04-controller-reliability.html"><img src="img/05-firmware-14-fixes.jpg" alt="14 field failures fixed" loading="lazy" decoding="async">
         <div><h3>14 field failures fixed in firmware</h3><p>A gate controller in the field kept hanging. Its watchdog had never run, an EEPROM write order caused a boot loop, and a remote server could choose the recursion depth. Fixed on the deployed ATmega2560, with no hardware change.</p>
           <ul class="specs"><li><b>14</b>failure modes</li><li><b>+3.0%</b>flash</li><li><b>+3.3%</b>SRAM</li></ul></div></a>
-      <a class="item" href="work/02-fid-acquisition-chain.html"><img src="img/06-fid-measured-data.jpg" alt="Plot of 4,451 measured samples" loading="lazy">
+      <a class="item" href="work/02-fid-acquisition-chain.html"><img src="img/06-fid-measured-data.jpg" alt="Plot of 4,451 measured samples" loading="lazy" decoding="async">
         <div><h3>FID readout — 4,451 measured samples</h3><p>Detector current runs from picoamps to microamps. A LOG101 log amplifier fits five decades into one LTC2440 24-bit converter. I brought up the isolated readout, wrote the host tools and documented the calibration.</p>
           <ul class="specs"><li><b>52 Hz</b>sample rate</li><li><b>200 nV</b>median step</li><li><b>85.6 s</b>captured</li></ul></div></a>
-      <a class="item" href="work/07-iot-sensor-node.html"><img src="img/07-iot-sensor-node.jpg" alt="3D render of a small sensor board with a USB-C connector and a radio module" loading="lazy">
+      <a class="item" href="work/07-iot-sensor-node.html"><img src="img/07-iot-sensor-node.jpg" alt="3D render of a small sensor board with a USB-C connector and a radio module" loading="lazy" decoding="async">
         <div><span class="tag">Reference design · not fabricated</span><h3>Wi-Fi 6 sensor node, 4 layers</h3><p>ESP32-C6, USB-C charger with power path, fuel gauge, buck-boost 3.3 V rail, humidity and motion sensing on 45 × 30 mm. Nine reproducible layout rounds took it from 46 errors and 13 open connections to none.</p>
           <ul class="specs"><li><b>59</b>parts, 0402</li><li><b>4</b>layers</li><li><b>24 / 24</b>rules pass</li></ul></div></a>
-      <a class="item" href="work/08-bldc-motor-driver.html"><img src="img/08-bldc-motor-driver.jpg" alt="3D render of a motor-driver board with three columns of power transistors" loading="lazy">
+      <a class="item" href="work/08-bldc-motor-driver.html"><img src="img/08-bldc-motor-driver.jpg" alt="3D render of a motor-driver board with three columns of power transistors" loading="lazy" decoding="async">
         <div><span class="tag">Reference design · not fabricated</span><h3>48 V BLDC motor driver, 4 layers</h3><p>Six 100 V MOSFETs in three identical phase cells, a 1 mΩ Kelvin shunt per phase into the STM32G4's own op-amps, CAN and Hall inputs. Two independent reviews; the first found real blockers, and all were fixed.</p>
           <ul class="specs"><li><b>166</b>parts</li><li><b>10 A</b>rms per phase</li><li><b>34 / 34</b>rules pass</li></ul></div></a>
     </div>
@@ -183,6 +200,6 @@ for (const [id, make, label] of figures) {
   }));
 })();
 </script>
-<script type="module" src="js/board.js"></script>
+<script type="module" src="js/board.js" onerror="document.documentElement.classList.remove('booting')"></script>
 </body>
 </html>

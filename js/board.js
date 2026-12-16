@@ -42,6 +42,29 @@ const html = document.documentElement;
 const canvas = document.getElementById('board');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches;
+
+// The loading screen (index.html, .boot): each step is ticked off as it really completes, with what it produced.
+const bootEl = document.querySelector('.boot');
+function bootStep(step, value = 'done') {
+  const li = bootEl && bootEl.querySelector(`[data-step="${step}"]`);
+  if (!li) return;
+  li.classList.remove('now'); li.classList.add('done');
+  li.querySelector('b').textContent = value;
+  if (li.nextElementSibling) li.nextElementSibling.classList.add('now');
+  const all = [...bootEl.querySelectorAll('[data-step]')];
+  bootEl.style.setProperty('--done', all.filter(x => x.classList.contains('done')).length / all.length);
+}
+function bootEnd() {
+  if (!html.classList.contains('booting')) return;
+  html.classList.replace('booting', 'boot-out');
+  setTimeout(() => html.classList.remove('boot-out'), reduceMotion ? 0 : 900);
+}
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+{
+  const e = performance.getEntriesByType('resource').find(r => r.name.endsWith('/three.min.js'));
+  const bytes = e && (e.decodedBodySize || e.encodedBodySize);
+  bootStep('engine', bytes ? `${Math.round(bytes / 1024)} kB` : 'done');
+}
 const TOP = new URLSearchParams(location.search).get('board') === 'top';
 const DEG = Math.PI / 180;
 
@@ -1316,6 +1339,7 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   await fontsReady();
+  bootStep('fonts');
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1626,7 +1650,9 @@ async function start() {
     cssRenderer.domElement.remove();
     html.classList.remove('board-3d', 'board-on');
   }
+  await nextPaint();                                   // shows "Routing the board" before the build holds the thread
   try { enter(); } catch (err) { console.warn('[board]', err); leave(); return false; }
+  bootStep('route', `${world.L.traces.length.toLocaleString('en')} traces, ${world.L.vias.length.toLocaleString('en')} vias`);
 
   /* gallery: the chosen board floats over the header in the "Boards in 3D" frame */
   let current = null, token = 0, spin = 0.6, tiltX = 0.15, drag = null, autoSpin = !reduceMotion;
@@ -1844,8 +1870,11 @@ async function start() {
       slow = dt > 1 / 40 ? slow + 1 : Math.max(0, slow - 1);
       if (slow > 90 && dpr > 0.6) { dpr = Math.max(0.6, renderer.getPixelRatio() * 0.8); slow = 0; sizeRenderer(); }
     }
-    if (frames === 2) html.classList.add('board-on');
+    if (frames === 2) { html.classList.add('board-on'); bootEnd(); }
   }
+  await nextPaint();
+  try { await renderer.compileAsync(world.scene, view); } catch (e) { /* they compile on the first frame instead */ }
+  bootStep('shaders');
   raf = requestAnimationFrame(frame);
 
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); location.reload(); });
@@ -1866,4 +1895,4 @@ async function fallbackGallery() {
   io.observe(stage);
 }
 
-start().then(ok => { if (!ok) fallbackGallery(); }).catch(err => { console.warn('[board]', err); fallbackGallery(); });
+start().then(ok => { if (!ok) { bootEnd(); fallbackGallery(); } }).catch(err => { console.warn('[board]', err); bootEnd(); fallbackGallery(); });
