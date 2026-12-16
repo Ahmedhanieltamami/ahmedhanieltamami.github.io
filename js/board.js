@@ -1,13 +1,13 @@
-// The portfolio, laid out on a circuit board (three.js).
+// The portfolio as a circuit board (three.js).
 //
-// The page's own HTML lies flat on a procedurally routed PCB. CSS3DRenderer draws it under the same
-// camera as the WebGL board, so the text stays text and the links stay links. Every card, work item,
-// step and the contact plate is a module soldered onto the board: a substrate under it, castellated
-// pads along its edges and buses wired into it. Traces are routed around all text. Scrolling moves
-// the camera down the board, and current pulses run along every trace.
+// The hero is the page itself, over the board: U1 sits in its inspection frame. Scrolling flies the
+// camera off U1 to the sections, which lie on the board as blocks, spread out across it and turned
+// different ways. Each block is the section's real HTML, drawn flat on the board by CSS3DRenderer under
+// the same camera as the WebGL scene, so the text stays text and the links stay links. Its cards are
+// raised modules with castellated pads, wired to U1 and to each other; current pulses run on every trace.
 //
-// Board coordinates: x to the right, z down the page, y up. S converts CSS pixels to board units
-// (10 px is 1 unit, about 1 mm). Without WebGL, or if anything here fails, the normal flat page stays.
+// Board coordinates: x to the right (east), z toward the viewer (south), y up. S converts CSS pixels to
+// board units (10 px is 1 unit, about 1 mm). Without WebGL, or if anything here fails, the flat page stays.
 //
 // Dev aid: index.html?board=top shows the whole board from above.
 
@@ -19,22 +19,32 @@ const {
 } = THREE;
 
 const S = 0.1;            // board units per CSS pixel
-const PITCH = 60;         // camera elevation once the page has settled onto the board (degrees)
+const PITCH = 58;         // camera elevation while reading a block (degrees)
 const FOV = 36;
 const LIFT = 0.8;         // module thickness: the HTML rests on top of the modules
-const PAD_BOTTOM = 240;   // board below the footer (px): room for the USB-C receptacle
 const EDGE = 3.4, CLEAR = 0.42, CELL = 0.5;
-const MODULES = '.facts, .services .card, .work .item, .picker, .step, .contact';
+// The sections, in scroll order, and which way each one lies on the board (degrees; 0 reads north to south).
+const TOUR = [
+  { find: () => document.getElementById('services'), yaw: 0, ref: 'M1' },
+  { find: () => document.getElementById('work'), yaw: 90, ref: 'M2' },
+  { find: () => document.getElementById('boards'), yaw: 0, ref: 'M3' },
+  { find: () => document.getElementById('process'), yaw: 90, ref: 'M4' },
+  { find: () => document.querySelector('.contact')?.closest('section'), yaw: 0, ref: 'M5', footer: true },
+];
+const PARTS = '.services .card, .work .item, .picker, .step, .contact';   // raised modules inside the blocks
+const TEXTS = 'section > h2, .sec-sub, footer .wrap, .viewer-status';     // text lying on bare solder mask
 
 const html = document.documentElement;
 const canvas = document.getElementById('board');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer: coarse)').matches;
 const TOP = new URLSearchParams(location.search).get('board') === 'top';
+const DEG = Math.PI / 180;
 
 /* ------------------------------------------------------------------ utilities */
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const ease = t => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const nrm = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
 function mulberry32(a) {
   return () => {
@@ -61,33 +71,64 @@ function miterAt(pts, k) {
   return [mx, mz, 1 / Math.max(0.35, mx * la[0] + mz * la[1])];
 }
 const offsetLine = (pts, o) => pts.map((p, k) => { const [mx, mz, s] = miterAt(pts, k); return [p[0] + mx * s * o, p[1] + mz * s * o]; });
-
-/* ------------------------------------------------------------------ measuring the page */
 // Layout position relative to root (transforms do not affect offsets).
 function relRect(el, root) {
   let x = 0, y = 0, e = el;
   while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
   return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 }
-function measure(root, PW) {
-  const toW = el => {
-    const r = relRect(el, root);
-    return { el, x0: (r.x - PW / 2) * S, x1: (r.x + r.w - PW / 2) * S, z0: r.y * S, z1: (r.y + r.h) * S };
+
+/* ------------------------------------------------------------------ blocks: the sections on the board */
+// A block's frame: d points down its page, r to its right; local CSS pixels map to board points.
+function frame(b) {
+  const a = b.yaw * DEG;
+  b.d = [Math.round(Math.sin(a)), Math.round(Math.cos(a))];
+  b.r = [b.d[1], -b.d[0]];
+  b.toW = (px, py) => {
+    const u = px * S - b.w / 2, v = py * S - b.h / 2;
+    return [b.c[0] + b.r[0] * u + b.d[0] * v, b.c[1] + b.r[1] * u + b.d[1] * v];
   };
-  const all = sel => [...root.querySelectorAll(sel)].filter(el => el.offsetWidth > 0).map(toW);
-  const one = sel => all(sel)[0] || null;
-  const modules = all(MODULES).map(m => {
-    const cut = m.el.matches('.card, .item, .facts, .contact') ? parseFloat(getComputedStyle(m.el).getPropertyValue('--cut')) || 14 : 0;
-    return { ...m, cut: cut * S };
-  });
-  const fr = relRect(root.querySelector('footer'), root);
-  return {
-    modules,
-    texts: all('.hero > div:first-child, section > h2, .sec-sub, footer .wrap, .board-window .hint, .board-window .ref, .viewer-status'),
-    win: one('.board-window'), stage: one('.viewer'), steps: all('.step'), facts: one('.facts'), contact: one('.contact'),
-    cards: all('.services .card'), works: all('.work .item'), picker: one('.picker'), content: one('main'),
-    PH: fr.y + fr.h + PAD_BOTTOM,
+  b.rect = (r, o = {}) => {
+    const p = b.toW(r.x, r.y), q = b.toW(r.x + r.w, r.y + r.h);
+    return { ...o, x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), z0: Math.min(p[1], q[1]), z1: Math.max(p[1], q[1]) };
   };
+  // the outline of a local rectangle with the plates' cut corners, as board points
+  b.poly = (r, cut) => [[r.x + cut, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h - cut], [r.x + r.w - cut, r.y + r.h], [r.x, r.y + r.h], [r.x, r.y + cut]]
+    .map(([x, y]) => b.toW(x, y));
+}
+// A staircase: each block starts beside the end of the one before, turned the way TOUR says.
+function placeBlocks(blocks, gap) {
+  let prev = null;
+  for (const b of blocks) {
+    b.w = b.wpx * S; b.h = b.hpx * S;
+    const a = b.yaw * DEG, d = [Math.round(Math.sin(a)), Math.round(Math.cos(a))];
+    let s;
+    if (!prev) s = [-b.w / 2 - 6, 72];
+    else if (b.yaw === prev.yaw) s = [prev.e[0] + prev.d[0] * gap, prev.e[1] + prev.d[1] * gap];
+    else s = [prev.e[0] + prev.d[0] * (gap + b.w / 2) - d[0] * prev.w / 2, prev.e[1] + prev.d[1] * (gap + b.w / 2) - d[1] * prev.w / 2];
+    b.s = s; b.e = [s[0] + d[0] * b.h, s[1] + d[1] * b.h];
+    b.c = [(s[0] + b.e[0]) / 2, (s[1] + b.e[1]) / 2];
+    frame(b);
+    Object.assign(b, b.rect({ x: 0, y: 0, w: b.wpx, h: b.hpx }));
+    prev = b;
+  }
+}
+function measureBlock(b) {
+  const el = b.el;
+  b.wpx = el.offsetWidth; b.hpx = el.offsetHeight;
+  const local = sel => [...el.querySelectorAll(sel)].filter(e => e.offsetWidth > 0).map(e => ({ el: e, ...relRect(e, el) }));
+  b.partsL = local(PARTS).map(p => ({ ...p, cut: p.el.matches('.card, .item, .contact') ? parseFloat(getComputedStyle(p.el).getPropertyValue('--cut')) || 14 : 0 }));
+  b.textsL = local(TEXTS);
+  const st = el.querySelector('.viewer');
+  b.stageL = st && st.offsetWidth ? relRect(st, el) : null;
+  b.stepsL = local('.step');
+}
+function worldBlocks(blocks) {
+  for (const b of blocks) {
+    b.parts = b.partsL.map(p => b.rect(p, { el: p.el, cut: p.cut * S, poly: b.poly(p, p.cut) }));
+    b.texts = b.textsL.map(t => b.rect(t));
+    b.stage = b.stageL ? b.rect(b.stageL) : null;
+  }
 }
 
 /* ------------------------------------------------------------------ the layout */
@@ -176,7 +217,7 @@ function buildLayout(M, budget) {
     if (o.mark !== false) mark(x, z, r + CLEAR / 2);
   }
   const label = (text, x, z, cap, style = 'ref', o = {}) =>
-    L.labels.push({ text, x, z, cap, style, y: o.y ?? 0.05, tone: o.tone ?? 'silk', align: o.align ?? 'center' });
+    L.labels.push({ text, x, z, cap, style, y: o.y ?? 0.05, tone: o.tone ?? 'silk', align: o.align ?? 'center', r: o.r, d: o.d });
   function outline(x0, z0, x1, z1, cham = 0, w = 0.14) {
     const pts = cham
       ? [[x0 + cham, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0 + cham], [x0 + cham, z0]]
@@ -243,13 +284,12 @@ function buildLayout(M, budget) {
     mark(x, z, len / 2 + 0.35);
     shadow(x, z, (alongX ? len : wid) + 0.9, (alongX ? wid : len) + 0.9, 0.6);
   }
-  // The free spot for a w × d footprint nearest to (middle of [x0, x1], zc), within zc ± zr.
-  function spot(w, d, x0, x1, zc, zr, step = 2.5) {
-    if (x1 - x0 < w) return null;
-    const xm = (x0 + x1) / 2, c = [];
-    for (let z = zc - zr; z <= zc + zr; z += step) for (let x = x0 + w / 2; x <= x1 - w / 2 + 1e-6; x += step) c.push([x, z, Math.abs(z - zc) + Math.abs(x - xm) * 0.4]);
+  // The free spot for a w × d footprint nearest to (x, z), searched out to radius rad.
+  function spot(w, d, x, z, rad, step = 2.5) {
+    const c = [];
+    for (let dz = -rad; dz <= rad; dz += step) for (let dx = -rad; dx <= rad; dx += step) c.push([x + dx, z + dz, Math.hypot(dx, dz)]);
     c.sort((a, b) => a[2] - b[2]);
-    for (const [x, z] of c) if (freeRect(x - w / 2, z - d / 2, x + w / 2, z + d / 2)) return [x, z];
+    for (const [px, pz] of c) if (freeRect(px - w / 2, pz - d / 2, px + w / 2, pz + d / 2)) return [px, pz];
     return null;
   }
 
@@ -275,6 +315,7 @@ function buildLayout(M, budget) {
     return out;
   }
   const DX = [1, 1, 0, -1, -1, -1, 0, 1], DZ = [0, 1, 1, 1, 0, -1, -1, -1], DC = [1, Math.SQRT2, 1, Math.SQRT2, 1, Math.SQRT2, 1, Math.SQRT2];
+  let why = '';
   function astar(bl, s, g, limit, d0, HW) {
     stamp++;
     const gi = g % GW, gj = (g / GW) | 0;
@@ -310,7 +351,7 @@ function buildLayout(M, budget) {
         const path = []; for (let k = g; k >= 0; k = Par[k]) path.push(k);
         return path.reverse();
       }
-      if (++n > limit) { route.why = 'search limit'; return null; }
+      if (++n > limit) { why = 'search limit'; return null; }
       const i = c % GW, j = (c / GW) | 0, cd = Dir[c];
       for (let d = 0; d < 8; d++) {
         let tc = 0;
@@ -324,6 +365,7 @@ function buildLayout(M, budget) {
         if (seen[k] !== stamp || ng < Gs[k]) { seen[k] = stamp; Gs[k] = ng; Par[k] = c; Dir[k] = d; push(k, ng + h(k)); }
       }
     }
+    why = 'no path';
     return null;
   }
   // The centre line of a corridor of the given half width, from a to b (both on cell centres),
@@ -339,8 +381,7 @@ function buildLayout(M, budget) {
       }
     }
     const s = cj(a[1]) * GW + ci(a[0]), g = cj(b[1]) * GW + ci(b[0]);
-    if (bl[g] || hard[g]) { route.why = 'goal blocked'; return null; }
-    route.why = 'no path';
+    if (bl[g] || hard[g]) { why = `goal blocked (${grid[g]}, ${hard[g]}) at ${b.map(v => v.toFixed(1))}`; return null; }
     const d0 = DX.findIndex((x, i) => x === Math.sign(Nn[0]) && DZ[i] === Math.sign(Nn[1]));
     const far = Math.hypot(a[0] - b[0], a[1] - b[1]);       // long routes search more greedily
     const path = astar(bl, s, g, budget.search, d0, far > 150 ? 1.8 : 1.3);
@@ -356,13 +397,15 @@ function buildLayout(M, budget) {
   }
 
   /* ports: where a bus leaves a chip or meets a module edge. Corridor ends sit on cell centres. */
-  function chipPort(chip, side, n, pitch) {
+  // bias -1 / +1 takes pins toward the low / high end of the side (west or north / east or south)
+  function chipPort(chip, side, n, pitch, bias = 0) {
     const all = chip.pin[side];
     if (!all) return null;
     let best = -1, bestD = 1e9;
+    const want = all.length / 2 + bias * all.length * 0.3;
     for (let j0 = 0; j0 + n <= all.length; j0++) {
       if (all.slice(j0, j0 + n).some(p => p.used)) continue;
-      const d = Math.abs(j0 + n / 2 - all.length / 2);
+      const d = Math.abs(j0 + n / 2 - want);
       if (d < bestD) { best = j0; bestD = d; }
     }
     if (best < 0) return null;
@@ -384,8 +427,10 @@ function buildLayout(M, budget) {
     });
     return { pins: ps, e: c, c: [c[0] + Nn[0] * 2, c[1] + Nn[1] * 2], N: Nn, heads };
   }
+  const SIDE_N = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] };
   function edgePort(m, side, n, pitch, along = 0.5) {
-    const Nn = { L: [-1, 0], R: [1, 0], T: [0, -1], B: [0, 1] }[side];
+    if (!m || !side) return null;
+    const Nn = SIDE_N[side];
     const vertical = side === 'L' || side === 'R';
     const a0 = vertical ? m.z0 : m.x0, a1 = vertical ? m.z1 : m.x1, span = (n - 1) * pitch;
     const lo = a0 + span / 2 + 2.2, hi = a1 - span / 2 - 2.2;
@@ -400,7 +445,7 @@ function buildLayout(M, budget) {
     if (!from || !to) return null;
     const w = o.w ?? 0.3, half = (n - 1) / 2 * pitch + w / 2;
     const mid = route(from.c, to.c, half, from.N);
-    if (!mid) { console.debug('[board] could not route', o.name || '', route.why, from.c.map(v => v.toFixed(1)).join(), to.c.map(v => v.toFixed(1)).join()); return null; }
+    if (!mid) { console.debug('[board] could not route', o.name || '', why); return null; }
     const corridor = clean([from.e, ...mid, to.e]);
     if (from.pins) from.pins.forEach(p => { p.used = true; });
     const made = [];
@@ -421,26 +466,51 @@ function buildLayout(M, budget) {
     }
     return made;
   }
-
-  /* ---------------- the page: text stays on clean solder mask; each module gets a footprint ---------------- */
-  for (const t of M.texts) markRect(t.x0 - 1.2, t.z0 - 0.8, t.x1 + 1.2, t.z1 + 0.8, true);
-  for (const m of M.modules) {
-    markRect(m.x0 - 0.35, m.z0 - 0.35, m.x1 + 0.35, m.z1 + 0.35, true);
-    L.slabs.push(m);
-    shadow((m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, m.x1 - m.x0 + 3, m.z1 - m.z0 + 3, 0.6);
+  const centre = m => [(m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2];
+  // The side of a module that faces a point best, leaving out the given sides.
+  function facing(m, p, skip = []) {
+    const [mx, mz] = centre(m), dx = p[0] - mx, dz = p[1] - mz;
+    return Object.keys(SIDE_N).filter(s => !skip.includes(s)).sort((a, b) => (SIDE_N[b][0] * dx + SIDE_N[b][1] * dz) - (SIDE_N[a][0] * dx + SIDE_N[a][1] * dz))[0];
   }
-  if (M.stage) {
-    const s = M.stage, w = s.x1 - s.x0, d = s.z1 - s.z0;
-    markRect(s.x0 + w * 0.12, s.z0 + d * 0.1, s.x1 - w * 0.12, s.z1 - d * 0.1);
+  // The world side of a block that is its page's top (text sits above that edge of a part).
+  const topSide = b => Object.keys(SIDE_N).find(s => SIDE_N[s][0] === -b.d[0] && SIDE_N[s][1] === -b.d[1]);
+  // Into a module through the edge that faces the source best; the next edges if that one cannot be reached.
+  function toModule(from, m, n, pitch, o, skip = []) {
+    if (!from || !m) return null;
+    const [mx, mz] = centre(m), f = from.c;
+    const sides = [['T', mz - f[1]], ['B', f[1] - mz], ['L', mx - f[0]], ['R', f[0] - mx]].filter(s => !skip.includes(s[0])).sort((a, b) => b[1] - a[1]).map(s => s[0]);
+    for (const side of sides.slice(0, 3)) {
+      const along = side === 'T' || side === 'B' ? clamp((f[0] - m.x0) / (m.x1 - m.x0), 0.2, 0.8) : clamp((f[1] - m.z0) / (m.z1 - m.z0), 0.2, 0.8);
+      const made = bus(from, edgePort(m, side, n, pitch, along), n, pitch, o);
+      if (made) return made;
+    }
+    return null;
+  }
+  const lit = t => { if (t) L.lit.push(t); };
+
+  /* ---------------- the blocks: text on clean solder mask, raised parts, a silkscreen frame ---------------- */
+  for (const b of M.blocks) {
+    for (const t of b.texts) markRect(t.x0 - 1.2, t.z0 - 0.8, t.x1 + 1.2, t.z1 + 0.8, true);
+    for (const m of b.parts) {
+      markRect(m.x0 - 0.35, m.z0 - 0.35, m.x1 + 0.35, m.z1 + 0.35, true);
+      L.slabs.push(m);
+      shadow((m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, m.x1 - m.x0 + 3, m.z1 - m.z0 + 3, 0.6);
+    }
+    if (b.stage) {
+      const s = b.stage, w = s.x1 - s.x0, d = s.z1 - s.z0;
+      markRect(s.x0 + w * 0.12, s.z0 + d * 0.1, s.x1 - w * 0.12, s.z1 - d * 0.1);
+    }
+    const o = 14, pts = b.poly({ x: -o, y: -o, w: b.wpx + 2 * o, h: b.hpx + 2 * o }, 30);
+    pts.push(pts[0]);
+    L.silk.push({ pts, w: 0.2 });
+    const at = b.toW(-o, -o - 22);
+    label(b.ref, at[0], at[1], 1.3, 'ref', { align: 'left', r: b.r, d: b.d });
   }
 
-  /* ---------------- U1, in the hero's inspection frame ---------------- */
-  let U1 = null;
-  if (M.win) {
-    const w = M.win, x = snapX((w.x0 + w.x1) / 2), z = snapZ((w.z0 + w.z1) / 2 - 1.5);
-    const size = clamp(Math.min(w.x1 - w.x0, w.z1 - w.z0) * 0.36, 10, 19), k = size / 17;
-    const pins = Math.floor((size - 2.4) / 0.65);
-    U1 = ic({ x, z, w: size, d: size, h: 1.5, n: [pins, pins], pitch: 0.65, pinLen: 1.1, ref: 'U1', cham: 1.8, color: 0x101217 });
+  /* ---------------- U1, the part the hero looks at ---------------- */
+  const U1 = ic({ x: snapX(0), z: snapZ(0), w: 19, d: 19, h: 1.5, n: [25, 25], pitch: 0.65, pinLen: 1.1, ref: 'U1', cham: 1.8, color: 0x101217 });
+  {
+    const k = 19 / 17, x = U1.x, z = U1.z;
     label('logo', x, z - 2.6 * k, 4.3 * k, 'logo', { y: 1.52, tone: 'logo' });
     label('AH-M4F', x, z + 1.8 * k, 1.05 * k, 'mark', { y: 1.52, tone: 'mark' });
     label('CAIRO 2026', x, z + 3.6 * k, 0.75 * k, 'mark', { y: 1.52, tone: 'mark' });
@@ -448,17 +518,11 @@ function buildLayout(M, budget) {
     L.u1 = [x, z];
   }
 
-  /* ---------------- clusters in the margins beside the text column ---------------- */
-  const colX0 = M.content ? M.content.x0 : -50, colX1 = M.content ? M.content.x1 : 50;
-  const left = [B.x0 + EDGE + 1, colX0 + 1], right = [colX1 - 1, B.x1 - EDGE - 1];
-  const zOf = r => (r.z0 + r.z1) / 2;
-  const centre = m => [(m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2];
-
+  /* ---------------- clusters around U1 ---------------- */
   // Power stage: inductor, three electrolytics, two MOSFETs and the controller, on a copper pour.
   let power = null;
-  if (M.cards.length) {
-    const at = zOf(M.cards[0]);
-    const p = spot(36, 44, left[0], left[1], at, 50) || spot(36, 44, right[0], right[1], at, 50);
+  {
+    const p = spot(36, 44, 62, -52, 40);
     if (p) {
       const [px, pz] = p;
       L.pours.push({ x0: px - 18, z0: pz - 22, x1: px + 18, z1: pz + 22, cham: 3 });
@@ -482,118 +546,117 @@ function buildLayout(M, budget) {
       power = { x0: px - 18, z0: pz - 22, x1: px + 18, z1: pz + 22 };
     }
   }
-
-  // Memory: a column of four chips beside the work grid.
+  // Memory: a column of four chips north-west of U1.
   let memory = null;
-  if (M.works.length) {
-    const at = zOf(M.works[0]) + 10;
-    const p = spot(16, 62, right[0], right[1], at, 60) || spot(16, 62, left[0], left[1], at, 60);
+  {
+    const p = spot(16, 62, -52, -70, 40);
     if (p) {
-      const chips = [];
+      const chips = [], x = snapX(p[0]);
       [-19.5, -6.5, 6.5, 19.5].forEach((dz, i) => {
-        const c = ic({ x: snapX(p[0]), z: p[1] + dz, w: 7, d: 10, h: 1.1, n: [0, 8], pitch: 1.0, pinLen: 1.0, ref: 'U' + (3 + i), color: 0x14161c });
+        const c = ic({ x, z: p[1] + dz, w: 7, d: 10, h: 1.1, n: [0, 8], pitch: 1.0, pinLen: 1.0, ref: 'U' + (3 + i), color: 0x14161c });
         label('AH4G16', c.x, c.z - 1.4, 0.8, 'mark', { y: 1.12, tone: 'mark' });
         label('2612', c.x, c.z + 0.4, 0.62, 'mark', { y: 1.12, tone: 'mark' });
         chips.push(c);
       });
-      memory = { x0: snapX(p[0]) - 7, x1: snapX(p[0]) + 7, z0: p[1] - 30, z1: p[1] + 27, chips };
+      memory = { x0: x - 7, x1: x + 7, z0: p[1] - 30, z1: p[1] + 27, chips };
     }
   }
 
+  /* ---------------- block furniture ---------------- */
+  const blocks = M.blocks;
   // Gallery: a 2 × 12 header and four standoff pads under the floating board.
-  if (M.stage) {
-    const s = M.stage, w = s.x1 - s.x0, d = s.z1 - s.z0, x = (s.x0 + s.x1) / 2, z = s.z0 + d * 0.56;
-    L.parts.push({ type: 'header', x, z, n: 12, pitch: 2.54 });
-    shadow(x, z, 32.5, 7, 0.9); label('J3', x - 16.6, z - 3.6, 0.8, 'ref', { align: 'left' });
-    for (let k = 0; k < 12; k++) for (const dz of [-1.27, 1.27]) {
-      L.posts.push({ x: x + (k - 5.5) * 2.54, z: z + dz });
-      L.vias.push({ x: x + (k - 5.5) * 2.54, z: z + dz, r: 0.85, t: null, u: 0, hole: 0, bright: 0.9 });
+  for (const b of blocks) if (b.stage) {
+    const s = b.stage, w = s.x1 - s.x0, d = s.z1 - s.z0, [x, z] = centre(s);
+    const hz = z + b.d[1] * d * 0.08, hx = x + b.d[0] * w * 0.08;
+    L.parts.push({ type: 'header', x: hx, z: hz, n: 12, pitch: 2.54, rot: b.d[0] ? Math.PI / 2 : 0 });
+    shadow(hx, hz, b.d[0] ? 7 : 32.5, b.d[0] ? 32.5 : 7, 0.9);
+    for (let k = 0; k < 12; k++) for (const o of [-1.27, 1.27]) {
+      const px = b.d[0] ? hx + o : hx + (k - 5.5) * 2.54, pz = b.d[0] ? hz + (k - 5.5) * 2.54 : hz + o;
+      L.posts.push({ x: px, z: pz });
+      L.vias.push({ x: px, z: pz, r: 0.85, t: null, u: 0, hole: 0, bright: 0.9 });
     }
-    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) L.vias.push({ x: x + dx * w * 0.34, z: z + dz * d * 0.3, r: 2.2, t: null, u: 0, hole: 0.5, bright: 1 });
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) L.vias.push({ x: x + dx * w * 0.36, z: z + dz * d * 0.34, r: 2.2, t: null, u: 0, hole: 0.5, bright: 1 });
     L.mount = { x, z, w, d };
   }
-
-  // LEDs D1–D4, one beside each process step, and the driver that feeds them.
+  // LEDs D1–D4 at the process steps, and the driver that feeds them from beyond the block.
   const ledP = 42, ledS = 15;
-  M.steps.slice(0, 4).forEach((st, i) => {
-    const x = snapX(st.x0 - 1.0), z = st.z1 - 1.6;
-    L.leds.push({ x, z, i });
-    L.pads.push({ x, z: z - 0.85, sx: 1.1, sz: 0.85 }, { x, z: z + 0.85, sx: 1.1, sz: 0.85 });
-    markRect(x - 0.9, z - 1.4, x + 0.9, z + 1.4); shadow(x, z, 2.6, 3.2, 0.7);
-    label('D' + (i + 1), x, z - 2.2, 0.6, 'ref');
-  });
-  let U9 = null;
-  if (L.leds.length) {
-    const last = M.steps[L.leds.length - 1];
-    const p = spot(9, 7, colX0, colX1, last.z1 + 5, 3, 1) || spot(9, 7, left[0], left[1], last.z1, 20) || spot(9, 7, right[0], right[1], last.z1, 20);
+  let U9 = null, ledBlock = null;
+  for (const b of blocks) if (b.stepsL.length) {
+    ledBlock = b;
+    b.stepsL.slice(0, 4).forEach((st, i) => {
+      const [x, z] = b.toW(st.x + st.w + 10, st.y + st.h - 18), ax = b.d[0] !== 0;
+      const lx = snapX(x), lz = snapZ(z);
+      L.leds.push({ x: lx, z: lz, i, ax, d: b.d });
+      const o = [b.d[0] * 0.85, b.d[1] * 0.85];
+      L.pads.push({ x: lx - o[0], z: lz - o[1], sx: ax ? 0.85 : 1.1, sz: ax ? 1.1 : 0.85 }, { x: lx + o[0], z: lz + o[1], sx: ax ? 0.85 : 1.1, sz: ax ? 1.1 : 0.85 });
+      markRect(lx - 1.4, lz - 1.4, lx + 1.4, lz + 1.4); shadow(lx, lz, 3, 3, 0.7);
+    });
+    const [ux, uz] = b.toW(b.wpx / 2, b.hpx + 160);
+    const p = spot(9, 9, ux, uz, 30, 1.5);
     if (p) U9 = ic({ x: snapX(p[0]), z: snapZ(p[1]), w: 4.9, d: 3.9, n: [4, 0], pitch: 1.27, h: 1.5, pinLen: 1.0, ref: 'U9' });
+    break;
   }
-
-  // USB-C at the bottom edge.
-  const J1 = { x: 0, z: B.z1 - 4.2 };
+  // USB-C on the board's south edge, under the last block.
+  const lastB = blocks[blocks.length - 1];
+  const J1 = { x: snapX(centre(lastB)[0]), z: B.z1 - 4.2 };
   L.parts.push({ type: 'usbc', x: J1.x, z: J1.z, flip: true });
   markRect(J1.x - 6, J1.z - 5, J1.x + 6, B.z1, true); shadow(J1.x, J1.z - 0.6, 11, 9, 0.9);
   const jx = k => J1.x - 2.75 + k * 0.5;
   for (let k = 0; k < 12; k++) L.pads.push({ x: jx(k), z: J1.z - 4.6, sx: 0.28, sz: 1.2 });
   for (const sx of [-1, 1]) L.pads.push({ x: J1.x + sx * 4.3, z: J1.z - 4.0, sx: 1.0, sz: 1.8 }, { x: J1.x + sx * 4.3, z: J1.z + 0.8, sx: 1.0, sz: 2.0 });
   label('J1', J1.x - 6.4, J1.z - 4.4, 0.8, 'ref', { align: 'right' });
-  // a port into a pair of J1's signal pads
-  const jPort = (k0) => { const e = [snapX((jx(k0) + jx(k0 + 1)) / 2), J1.z - 5.0]; return { e, c: [e[0], snapZ(e[1] - 3.2)], N: [0, -1] }; };
+  const jPort = k0 => { const e = [snapX((jx(k0) + jx(k0 + 1)) / 2), J1.z - 5.0]; return { e, c: [e[0], snapZ(e[1] - 3.2)], N: [0, -1] }; };
 
   /* ---------------- nets ---------------- */
   const pickSide = (chip, t) => {
     const dx = t[0] - chip.x, dz = t[1] - chip.z;
     return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'E' : 'W') : (dz > 0 ? 'S' : 'N');
   };
-  // Into a module through the edge that faces the source best; the next edges if that one cannot be reached.
-  function toModule(from, m, n, pitch, o) {
-    if (!from) return null;
-    const [mx, mz] = centre(m), f = from.c;
-    const sides = [['T', mz - f[1]], ['B', f[1] - mz], ['L', mx - f[0]], ['R', f[0] - mx]].sort((a, b) => b[1] - a[1]).map(s => s[0]);
-    for (const side of sides.slice(0, 3)) {
-      const along = side === 'T' || side === 'B' ? clamp((f[0] - m.x0) / (m.x1 - m.x0), 0.2, 0.8) : 0.5;
-      const made = bus(from, edgePort(m, side, n, pitch, along), n, pitch, o);
-      if (made) return made;
-    }
-    return null;
+  // a block's outline (its silkscreen frame); buses end on it
+  const outer = b => b.rect({ x: -14, y: -14, w: b.wpx + 28, h: b.hpx + 28 });
+  // a row of lanes that ends in staggered vias at a point, coming in from direction Nn
+  const field = (x, z, Nn) => { const e = [snapX(x), snapZ(z)]; return { e, c: [snapX(e[0] + Nn[0] * 2.6), snapZ(e[1] + Nn[1] * 2.6)], N: Nn }; };
+  // supply in: wide lanes, current flowing toward U1
+  if (power) {
+    const lanes = bus(chipPort(U1, 'E', 6, 1.4, -0.6), edgePort(power, facing(power, [U1.x, U1.z]), 6, 1.4, 0.5), 6, 1.4,
+      { w: 0.7, kind: 1, dir: -1, speed: 13, period: 64, trail: 9, gain: 1.15, burst: 0.25, name: 'supply' });
+    if (lanes && lanes[2]) { const t = lanes[2]; t.period = t.len + 40; t.burst = 0; t.gain = 1.4; lit(t); }
   }
-  const lit = t => { if (t) L.lit.push(t); };
-
-  if (U1) {
-    // supply in: wide lanes, current flowing toward U1
-    if (power) {
-      const lanes = bus(chipPort(U1, pickSide(U1, centre(power)), 6, 1.4), edgePort(power, centre(power)[0] < U1.x ? 'R' : 'L', 6, 1.4, 0.3), 6, 1.4,
-        { w: 0.7, kind: 1, dir: -1, speed: 13, period: 64, trail: 9, gain: 1.15, burst: 0.25, name: 'supply' });
-      if (lanes && lanes[2]) { const t = lanes[2]; t.period = t.len + 40; t.burst = 0; t.gain = 1.4; lit(t); }
-    }
-    if (M.facts) toModule(chipPort(U1, pickSide(U1, centre(M.facts)), 6, 1.0), M.facts, 6, 1.0, { speed: 30, name: 'facts' });
-    if (M.cards.length) { const c = M.cards[M.cards.length - 1]; toModule(chipPort(U1, pickSide(U1, centre(c)), 4, 1.1), c, 4, 1.1, { speed: 26, name: 'services' }); }
-    if (memory) bus(chipPort(U1, pickSide(U1, centre(memory)), 8, 1.0), edgePort(memory, 'T', 8, 1.0), 8, 1.0, { speed: 34, endVia: true, name: 'memory' });
-    // USB 2.0 pair, all the way down to the receptacle
-    const usb = bus(chipPort(U1, 'E', 2, 0.5) || chipPort(U1, 'S', 2, 0.5), jPort(4), 2, 0.5,
+  if (memory) bus(chipPort(U1, 'N', 8, 1.0, -0.5), edgePort(memory, facing(memory, [U1.x, U1.z], ['L', 'R']), 8, 1.0), 8, 1.0, { speed: 34, endVia: true, name: 'memory' });
+  // fan-outs that dive into via fields north and west of U1
+  bus(chipPort(U1, 'N', 10, 1.0, 0.5), field(U1.x + 22, U1.z - 44, [0, 1]), 10, 1.0, { speed: 30, endVia: true, name: 'north field' });
+  bus(chipPort(U1, 'W', 6, 1.0, 0), field(U1.x - 46, U1.z + 6, [1, 0]), 6, 1.0, { kind: 3, speed: 26, endVia: true, name: 'west field' });
+  // U1 into the blocks, and each block into the next one down the tour
+  if (blocks[0]) toModule(chipPort(U1, 'S', 6, 1.0, -0.5), outer(blocks[0]), 6, 1.0, { speed: 30, name: 'U1-' + blocks[0].ref });
+  if (blocks[2]) toModule(chipPort(U1, 'S', 4, 1.1, 0.6), outer(blocks[2]), 4, 1.1, { speed: 30, name: 'U1-' + blocks[2].ref });
+  {
+    const usb = bus(chipPort(U1, 'E', 2, 0.5, 0.7), jPort(7), 2, 0.5,
       { w: 0.26, kind: 2, dir: -1, speed: 46, exact: true, trail: 4, gain: 1.35, burst: 0, endPad: false, name: 'usb' });
     if (usb && usb.length === 2) { const P = Math.max(usb[0].len, usb[1].len) + 60; usb.forEach(t => { t.period = P; t.phase = 0; }); lit(usb[0]); }
   }
+  for (let i = 0; i + 1 < blocks.length; i++) {
+    const a = outer(blocks[i]), b = outer(blocks[i + 1]);
+    toModule(edgePort(a, facing(a, centre(b)), 4, 1.1, 0.5), b, 4, 1.1, { speed: 24, name: blocks[i].ref + '-' + blocks[i + 1].ref });
+  }
+  {
+    const o = outer(lastB);
+    bus(edgePort(o, 'B', 2, 0.5, clamp((J1.x - o.x0) / (o.x1 - o.x0), 0.2, 0.8)), jPort(4), 2, 0.5, { w: 0.26, kind: 2, speed: 30, burst: 0.4, endPad: false, name: 'contact-J1' });
+  }
+  // VBUS from the receptacle back to the power stage
   if (power) {
-    // VBUS from the receptacle up to the power stage
     const from = { e: [snapX(J1.x + 4.3), J1.z - 4.9], c: [snapX(J1.x + 4.3), snapZ(J1.z - 8.2)], N: [0, -1] };
-    const lanes = bus(from, edgePort(power, 'B', 1, 1, 0.7), 1, 1, { w: 1.6, kind: 1, dir: 1, speed: 15, trail: 8, gain: 1.2, burst: 0, name: 'vbus' });
+    const lanes = bus(from, edgePort(power, facing(power, [J1.x, J1.z]), 1, 1, 0.5), 1, 1, { w: 1.6, kind: 1, dir: 1, speed: 15, trail: 8, gain: 1.2, burst: 0, name: 'vbus' });
     if (lanes && lanes[0]) { lanes[0].period = lanes[0].len + 50; lit(lanes[0]); }
   }
-  // module to module, down the page
-  if (M.cards.length && M.works.length) toModule(edgePort(M.cards[0], 'B', 4, 1.1, 0.3), M.works[0], 4, 1.1, { speed: 24, name: 'services-work' });
-  if (M.works.length && M.picker) toModule(edgePort(M.works[M.works.length - 1], 'B', 4, 1.1, 0.5), M.picker, 4, 1.1, { speed: 24, name: 'work-gallery' });
-  if (M.picker && M.steps.length) toModule(edgePort(M.picker, 'B', 3, 1.1, 0.5), M.steps[0], 3, 1.1, { speed: 22, name: 'gallery-process' });
-  if (M.contact) bus(edgePort(M.contact, 'B', 2, 0.5, 0.6), jPort(7), 2, 0.5, { w: 0.26, kind: 2, speed: 30, burst: 0.4, endPad: false, name: 'contact' });
   // LED lanes from U9; pulses reach D1, D2, D3, D4 in turn
   if (U9) L.leds.forEach(l => {
-    const e = [l.x, l.z + 1.25], to = { e, c: [l.x, snapZ(e[1] + 2.6)], N: [0, 1] };
+    const e = [l.x + l.d[0] * 1.25, l.z + l.d[1] * 1.25], to = { e, c: [snapX(e[0] + l.d[0] * 2.6), snapZ(e[1] + l.d[1] * 2.6)], N: l.d };
     const made = bus(chipPort(U9, pickSide(U9, to.c), 1, 1), to, 1, 1, { w: 0.32, kind: 1, speed: ledS, exact: true, period: ledP, trail: 5, gain: 1.15, burst: 0, endPad: false, name: 'led' });
     if (made && made[0]) { const t = made[0]; t.phase = t.len - l.i * ledP / 4; l.t = t; }
   });
 
-  // Neighbouring modules are bridged across the gap between them.
-  const ms = M.modules;
+  // Neighbouring parts are bridged across the gap between them.
+  const ms = blocks.flatMap(b => b.parts);
   for (const A of ms) for (const Bm of ms) {
     if (A === Bm) continue;
     const gx = Bm.x0 - A.x1, oz0 = Math.max(A.z0, Bm.z0) + 3, oz1 = Math.min(A.z1, Bm.z1) - 3;
@@ -615,11 +678,15 @@ function buildLayout(M, budget) {
       }
     }
   }
-  // Castellated pads along each module's sides and bottom, some with a stub to a via.
-  for (const m of ms) {
-    for (const [side, e, nx, nz] of [['L', m.x0, -1, 0], ['R', m.x1, 1, 0], ['B', m.z1, 0, 1]]) {
-      const vertical = side !== 'B', a = (vertical ? m.z0 : m.x0) + 2.4, b = (vertical ? m.z1 : m.x1) - 2.4;
-      for (let t = a; t <= b; t += 1.6) {
+  // Castellated pads along the parts' edges (not the edge facing their block's text), some with a stub to a via.
+  for (const b of blocks) for (const m of b.parts) {
+    const skip = topSide(b);
+    for (const side of ['L', 'R', 'T', 'B']) {
+      if (side === skip) continue;
+      const [nx, nz] = SIDE_N[side], vertical = side === 'L' || side === 'R';
+      const e = side === 'L' ? m.x0 : side === 'R' ? m.x1 : side === 'T' ? m.z0 : m.z1;
+      const a = (vertical ? m.z0 : m.x0) + 2.4, bb = (vertical ? m.z1 : m.x1) - 2.4;
+      for (let t = a; t <= bb; t += 1.6) {
         const x = vertical ? e : t, z = vertical ? t : e, ox = x + nx * 0.95, oz = z + nz * 0.95;
         if (!anyFree(ox, oz, 0.3)) continue;
         edgePad([x, z], [nx, nz]);
@@ -634,7 +701,7 @@ function buildLayout(M, budget) {
       }
     }
   }
-  if (U1) escapes(U1, 0.8);
+  escapes(U1, 0.8);
   if (memory) memory.chips.forEach(c => escapes(c, 0.8));
   if (U9) escapes(U9, 0.8);
 
@@ -643,13 +710,13 @@ function buildLayout(M, budget) {
     L.vias.push({ x, z, r: 3.0, t: null, u: 0, hole: 0.55, bright: 1.0 });
     markRect(x - 4.2, z - 4.2, x + 4.2, z + 4.2);
   }
-  for (const [x, z] of [[B.x0 + 12, B.z0 + 9], [B.x1 - 12, B.z0 + 9], [B.x1 - 12, B.z1 - 9]]) {
+  for (const [x, z] of [[B.x0 + 12, B.z0 + 9], [B.x1 - 12, B.z0 + 9], [B.x1 - 12, B.z1 - 9], [28, 14]]) {
     if (!anyFree(x, z, 2)) continue;
     L.vias.push({ x, z, r: 1.9, t: null, u: 0, hole: 0, bright: 0 }, { x, z, r: 0.6, t: null, u: 0, hole: 0, bright: 1.2 });
     markRect(x - 2, z - 2, x + 2, z + 2);
   }
   {
-    const p = spot(34, 7, left[0], left[1], B.z0 + 14, 10, 1.5) || spot(34, 7, B.x0 + EDGE + 1, B.x1 - EDGE - 1, B.z0 + 12, 8, 1.5);
+    const p = spot(34, 7, 52, 26, 24, 1.5);
     if (p) {
       label('AH-PORTFOLIO-01', p[0] - 16, p[1] - 1.6, 1.35, 'title', { align: 'left' });
       label('REV C  2026-12  KICAD', p[0] - 16, p[1] + 1.1, 0.7, 'ref', { align: 'left' });
@@ -669,7 +736,7 @@ function buildLayout(M, budget) {
     { w: 5, d: 4.4, n: [7, 0], pitch: 0.65, h: 1.1, pinLen: 0.9 },
     { w: 7, d: 7, n: [8, 8], pitch: 0.65, h: 1.2, pinLen: 0.9 },
   ];
-  const chips = U1 ? [U1] : [];
+  const chips = [U1];
   for (let a = 0, made = 0; a < budget.ics * 12 && made < budget.ics; a++) {
     const s = { ...SMALL[Math.floor(rnd() * SMALL.length)] };
     if (chance(0.5)) { [s.w, s.d] = [s.d, s.w]; s.n = [s.n[1], s.n[0]]; }
@@ -911,10 +978,12 @@ function buildScene(L, uniforms, envTex) {
   const scene = new THREE.Scene();
   const voidCol = new THREE.Color('#07080D');
   scene.background = voidCol;
+  scene.fog = new THREE.FogExp2(voidCol, uniforms.uFogDensity.value);
   scene.environment = envTex;
   scene.environmentIntensity = 0.24;
   scene.add(new THREE.HemisphereLight(0x7088c0, 0x040508, 0.5));
-  const sun = new THREE.DirectionalLight(0xcad8ff, 0.8); sun.position.set(-30, 60, 110); scene.add(sun);
+  // low and from the south-east: flat metal does not mirror it into the views
+  const sun = new THREE.DirectionalLight(0xcad8ff, 0.8); sun.position.set(60, 50, 110); scene.add(sun);
 
   /* the board: solder mask on top, FR-4 at the edges */
   const shape = new THREE.Shape();
@@ -947,12 +1016,10 @@ function buildScene(L, uniforms, envTex) {
     scene.add(new THREE.Mesh(g, pourMat));
   }
 
-  /* module substrates: each card of the page rests on one (same cut corners as the card) */
+  /* module substrates: each raised part of a block rests on one (same cut corners as the plate) */
   if (L.slabs.length) {
     const geos = L.slabs.map(m => {
-      const c = m.cut, s = new THREE.Shape();
-      s.moveTo(m.x0 + c, -m.z0); s.lineTo(m.x1, -m.z0); s.lineTo(m.x1, -(m.z1 - c)); s.lineTo(m.x1 - c, -m.z1);
-      s.lineTo(m.x0, -m.z1); s.lineTo(m.x0, -(m.z0 + c)); s.closePath();
+      const s = new THREE.Shape(m.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
       const g = new THREE.ExtrudeGeometry(s, { depth: LIFT - 0.02, bevelEnabled: false });
       g.rotateX(-Math.PI / 2);
       return g;
@@ -1018,11 +1085,14 @@ function buildScene(L, uniforms, envTex) {
     L.labels.forEach((l, n) => {
       const it = items.get(l.style + '|' + l.text);
       const h = l.style === 'logo' ? l.cap : l.cap * it.h / (FONTS[l.style].px * 0.7), w = h * it.aspect;
-      const x = l.align === 'left' ? l.x + w / 2 : l.align === 'right' ? l.x - w / 2 : l.x;
-      // text reads from the camera: its top points up the page (-z)
-      const corners = [[x - w / 2, l.z + h / 2, it.u0, it.v0], [x + w / 2, l.z + h / 2, it.u1, it.v0], [x + w / 2, l.z - h / 2, it.u1, it.v1], [x - w / 2, l.z - h / 2, it.u0, it.v1]];
+      // r: the text's right, d: its down; by default it reads with its top toward north
+      const r = l.r || [1, 0], d = l.d || [0, 1];
+      const off = l.align === 'left' ? w / 2 : l.align === 'right' ? -w / 2 : 0, x = l.x + r[0] * off, z = l.z + r[1] * off;
       const tone = tones[l.tone];
-      for (const [px, pz, u, v] of corners) { P.push(px, l.y, pz); UV.push(u, v); C.push(tone.r, tone.g, tone.b); }
+      for (const [sx, sy, u, v] of [[-1, 1, it.u0, it.v0], [1, 1, it.u1, it.v0], [1, -1, it.u1, it.v1], [-1, -1, it.u0, it.v1]]) {
+        P.push(x + r[0] * sx * w / 2 + d[0] * sy * h / 2, l.y, z + r[1] * sx * w / 2 + d[1] * sy * h / 2);
+        UV.push(u, v); C.push(tone.r, tone.g, tone.b);
+      }
       const b = n * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     });
     const g = new THREE.BufferGeometry();
@@ -1080,7 +1150,7 @@ function buildScene(L, uniforms, envTex) {
     if (m) m.renderOrder = 5;
   }
   for (const p of L.parts) {
-    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); if (p.flip) g.rotation.y = Math.PI; scene.add(g);
+    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.rot ?? (p.flip ? Math.PI : 0); scene.add(g);
     const add = (geo, m, x, y, z) => { const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); g.add(mesh); return mesh; };
     if (p.type === 'inductor') add(new RoundedBoxGeometry(p.w, p.h, p.d, 3, 0.9), mat.ferrite, 0, p.h / 2 + 0.04, 0);
     if (p.type === 'ecap') {
@@ -1106,8 +1176,11 @@ function buildScene(L, uniforms, envTex) {
   const leds = [];
   for (const l of L.leds) {
     const m = new THREE.MeshStandardMaterial({ color: 0x1a2a22, emissive: 0x3bffa8, emissiveIntensity: 0.2, roughness: 0.35 });
-    const body = new THREE.Mesh(new RoundedBoxGeometry(1.25, 0.8, 1.5, 2, 0.12), m); body.position.set(l.x, 0.44, l.z); scene.add(body);
-    for (const s of [-1, 1]) { const c = new THREE.Mesh(unitBox, mat.tin); c.scale.set(1.27, 0.82, 0.3); c.position.set(l.x, 0.04, l.z + s * 0.85); scene.add(c); }
+    const body = new THREE.Mesh(new RoundedBoxGeometry(l.ax ? 1.5 : 1.25, 0.8, l.ax ? 1.25 : 1.5, 2, 0.12), m); body.position.set(l.x, 0.44, l.z); scene.add(body);
+    for (const s of [-1, 1]) {
+      const c = new THREE.Mesh(unitBox, mat.tin);
+      c.scale.set(l.ax ? 0.3 : 1.27, 0.82, l.ax ? 1.27 : 0.3); c.position.set(l.x + l.d[0] * s * 0.85, 0.04, l.z + l.d[1] * s * 0.85); scene.add(c);
+    }
     leds.push({ ...l, m });
   }
   return { scene, leds };
@@ -1123,7 +1196,8 @@ function loadModel(src, envTex) {
       const root = gltf.scene;
       root.traverse(o => {
         if (!o.isMesh) return;
-        for (const m of [].concat(o.material)) { m.envMap = envTex; m.envMapIntensity = 0.9; }
+        // the exports are fully metallic and lit mostly by the room environment: keep them under the bloom threshold
+        for (const m of [].concat(o.material)) { m.envMap = envTex; m.envMapIntensity = 0.42; if (m.color) m.color.multiplyScalar(0.82); }
       });
       const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
       root.position.sub(c);
@@ -1144,6 +1218,13 @@ async function fontsReady() {
 }
 
 async function start() {
+  const nav = document.querySelector('nav'), main = document.querySelector('main'), footer = document.querySelector('body > footer');
+  const win = document.querySelector('.board-window'), hint = win && win.querySelector('.hint');
+  const stageEl = document.getElementById('viewer'), statusEl = stageEl && stageEl.querySelector('.viewer-status');
+  const buttons = [...document.querySelectorAll('.picker button')];
+  const tour = TOUR.map(t => ({ ...t, sec: t.find() }));
+  if (!nav || !main || !footer || !win || tour.some(t => !t.sec)) return false;
+
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -1153,13 +1234,6 @@ async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   await fontsReady();
-
-  const nav = document.querySelector('nav');
-  const main = document.querySelector('main'), footer = document.querySelector('body > footer');
-  const hint = document.querySelector('.board-window .hint');
-  const stageEl = document.getElementById('viewer'), statusEl = stageEl && stageEl.querySelector('.viewer-status');
-  const buttons = [...document.querySelectorAll('.picker button')];
-  if (!nav || !main || !footer) return false;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1178,7 +1252,6 @@ async function start() {
   };
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 4000);
-  camera.up.set(0, 0, -1);
   const top = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 3000);
   top.up.set(0, 0, -1);
   const view = TOP ? top : camera;
@@ -1193,45 +1266,8 @@ async function start() {
   cssRenderer.domElement.style.overflow = 'clip';       // focus must not scroll it
   const cssScene = new THREE.Scene();
 
-  let W = 0, H = 0, PW = 0, PH = 0, D = 100, dpr = Math.min(devicePixelRatio || 1, 1.6);
-  let world = null, plane = null, spacer = null, cssObject = null;
-
-  /* one build: measure the page as it lies on the plane, lay out the board, build its scene */
-  function build() {
-    const t0 = performance.now();
-    const M = measure(plane, PW);
-    PH = M.PH;
-    const halfW = PW * S / 2, mX = Math.max(12, PW * S * 0.22);
-    B = { x0: -halfW - mX, x1: halfW + mX, z0: -Math.max(26, H * S * 0.55), z1: PH * S, r: 4 };
-    const area = (B.x1 - B.x0) * (B.z1 - B.z0);
-    const small = PW < 700 || coarse;
-    const L = buildLayout(M, {
-      ics: Math.round(area / (small ? 1500 : 1200)), passives: Math.round(area / (small ? 160 : 120)), tps: 16,
-      filler: Math.round(area * (small ? 0.045 : 0.065)), search: small ? 150000 : 400000,
-    });
-    const { scene, leds } = buildScene(L, uniforms, envTex);
-    const travellers = L.lit.map(t => {
-      const light = new THREE.PointLight(palette[t.kind].clone().multiplyScalar(t.kind === 2 ? 1 / 1.7 : 1), 0, 0, 2);
-      scene.add(light);
-      const cum = [0]; for (let i = 1; i < t.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(t.pts[i][0] - t.pts[i - 1][0], t.pts[i][1] - t.pts[i - 1][1]));
-      return { t, light, cum };
-    });
-    const probe = new THREE.PointLight(palette[0], 0, 0, 2); scene.add(probe);
-    // the selected board floats over its header
-    let mount = null;
-    if (L.mount) {
-      mount = new THREE.Group(); mount.position.set(L.mount.x, LIFT + 9, L.mount.z); scene.add(mount);
-    }
-    console.debug(`[board] ${L.traces.length} traces, ${L.vias.length} vias, ${L.passives.length} passives, ${L.lit.length} lit, in ${Math.round(performance.now() - t0)} ms`);
-    return { scene, leds, travellers, probe, mount, L };
-  }
-  function dispose(w) {
-    if (!w) return;
-    w.scene.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); if (m.alphaMap) m.alphaMap.dispose(); m.dispose(); }
-    });
-  }
+  let W = 0, H = 0, PW = 0, Dread = 100, dpr = Math.min(devicePixelRatio || 1, 1.6);
+  let world = null, blocks = [], spacer = null, tl = null;
 
   function sizeRenderer() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
@@ -1241,57 +1277,142 @@ async function start() {
     composer.setPixelRatio(d); composer.setSize(w, h);
     cssRenderer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    D = S * H / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));   // 1 CSS px = 1 screen px at the centre of the screen
-    uniforms.uFogDensity.value = TOP ? 0.0001 : 0.32 / D;
+    // reading distance: 1 CSS px is 1 screen px at the centre of the screen
+    Dread = S * H / (2 * Math.tan(FOV / 2 * DEG)) * (PW < 700 ? 1.1 : 1);
   }
-  // The camera looks at the page point under the centre of the screen, from the given elevation.
-  let zc = 0, pitch = reduceMotion ? PITCH + 4 : 90;
-  function place() {
-    const p = THREE.MathUtils.degToRad(pitch);
-    camera.position.set(0, LIFT + D * Math.sin(p), zc + D * Math.cos(p));
-    camera.lookAt(0, LIFT, zc);
-    if (TOP) {
-      const a = W / H, half = Math.max(((B.z1 - B.z0) / 2 + 8) * a, (B.x1 - B.x0) / 2 + 8);
-      Object.assign(top, { left: -half, right: half, top: half / a, bottom: -half / a });
-      top.position.set(0, 1500, (B.z0 + B.z1) / 2); top.lookAt(0, 0, (B.z0 + B.z1) / 2); top.updateProjectionMatrix();
-    }
-  }
-  const scrollMax = () => document.documentElement.scrollHeight - innerHeight;
 
-  /* entering the board: the flat page moves onto a plane drawn in 3D, which then tilts down */
+  /* one build: lay the blocks out, then the board around them */
+  function build() {
+    const t0 = performance.now();
+    placeBlocks(blocks, PW < 700 ? 20 : 34);
+    worldBlocks(blocks);
+    for (const b of blocks) { b.group.position.set(b.c[0], LIFT, b.c[1]); b.group.rotation.y = b.yaw * DEG; }
+    const x0 = Math.min(-150, ...blocks.map(b => b.x0)), x1 = Math.max(130, ...blocks.map(b => b.x1));
+    const z1 = Math.max(...blocks.map(b => b.z1));
+    B = { x0: x0 - 46, x1: x1 + 46, z0: -190, z1: z1 + 46, r: 4 };
+    const area = (B.x1 - B.x0) * (B.z1 - B.z0);
+    const small = PW < 700 || coarse;
+    const L = buildLayout({ blocks }, {
+      ics: Math.round(area / (small ? 2200 : 1700)), passives: Math.round(area / (small ? 260 : 190)), tps: 18,
+      filler: Math.round(area * (small ? 0.028 : 0.038)), search: small ? 200000 : 500000,
+    });
+    const { scene, leds } = buildScene(L, uniforms, envTex);
+    const travellers = L.lit.map(t => {
+      const light = new THREE.PointLight(palette[t.kind].clone().multiplyScalar(t.kind === 2 ? 1 / 1.7 : 1), 0, 0, 2);
+      scene.add(light);
+      const cum = [0]; for (let i = 1; i < t.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(t.pts[i][0] - t.pts[i - 1][0], t.pts[i][1] - t.pts[i - 1][1]));
+      return { t, light, cum };
+    });
+    const probe = new THREE.PointLight(palette[0], 0, 0, 2); scene.add(probe);
+    let mount = null;
+    if (L.mount) { mount = new THREE.Group(); mount.position.set(L.mount.x, LIFT + 9, L.mount.z); scene.add(mount); }
+    const parts = new Map(blocks.flatMap(b => b.parts.map(p => [p.el, p])));
+    console.debug(`[board] ${Math.round(B.x1 - B.x0)} × ${Math.round(B.z1 - B.z0)}, ${L.traces.length} traces, ${L.vias.length} vias, ${L.passives.length} passives, ${L.lit.length} lit, in ${Math.round(performance.now() - t0)} ms`);
+    return { scene, leds, travellers, probe, mount, L, parts };
+  }
+  function dispose(w) {
+    if (!w) return;
+    w.scene.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); if (m.alphaMap) m.alphaMap.dispose(); m.dispose(); }
+    });
+  }
+
+  /* the camera's path: shots (a target, a heading, an elevation, a distance) tied to scroll positions */
+  const heroShot = () => {
+    const r = win.getBoundingClientRect(), fit = Math.max(120, Math.min(r.width, r.height));
+    return { T: [world.L.u1[0], world.L.u1[1] - 1], yaw: 13 * DEG, pitch: 38 * DEG, dist: 23.5 * H / (2 * Math.tan(FOV / 2 * DEG) * 0.88 * fit) };
+  };
+  function readShot(b, u) {
+    const y = b.yTop + (b.yBot - b.yTop) * clamp(u, 0, 1), T = b.toW(b.wpx / 2, y);
+    return { T, yaw: b.yaw * DEG, pitch: PITCH * DEG, dist: Dread };
+  }
+  // Between two shots the camera pulls back and turns, then comes down on the next block.
+  function fly(A, Bs, e) {
+    const k = ease(e), arc = Math.sin(Math.PI * k), span = Math.hypot(Bs.T[0] - A.T[0], Bs.T[1] - A.T[1]);
+    let dy = Bs.yaw - A.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    return {
+      T: [A.T[0] + (Bs.T[0] - A.T[0]) * k, A.T[1] + (Bs.T[1] - A.T[1]) * k],
+      yaw: A.yaw + dy * k + arc * 0.22 * Math.sign(dy || 1),
+      pitch: A.pitch + (Bs.pitch - A.pitch) * k + arc * 9 * DEG,
+      dist: (A.dist + (Bs.dist - A.dist) * k) * (1 + arc * (0.35 + 0.45 * Math.min(1, span / 160))),
+    };
+  }
+  function timeline() {
+    const navH = nav.offsetHeight;
+    const heroLen = Math.max(H * 0.5, spacer.offsetTop - navH);
+    let y = heroLen;
+    const hold = H * 0.28, flight = H * 0.95;
+    blocks.forEach((b, i) => {
+      b.yTop = Math.min(0.4 * H, b.hpx / 2);
+      b.yBot = Math.max(b.hpx - 0.4 * H, b.hpx / 2);
+      b.at = y; b.hold = hold;                       // the camera arrives at b.at, holds, then reads
+      y += hold + (b.yBot - b.yTop);
+      b.end = y;
+      if (i < blocks.length - 1) y += flight;
+    });
+    spacer.style.height = Math.max(0, y + innerHeight - spacer.offsetTop) + 'px';
+    return { heroLen, flight, total: y };
+  }
+  function shotAt(y) {
+    const b0 = blocks[0];
+    if (y < tl.heroLen) {
+      const e = smooth(tl.heroLen * 0.06, tl.heroLen, y);
+      return { ...fly(heroShot(), readShot(b0, 0), e), hero: 1 - smooth(0, 0.55, e) };
+    }
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (y <= b.end || i === blocks.length - 1) return readShot(b, (y - b.at - b.hold) / Math.max(1, b.yBot - b.yTop));
+      if (y < blocks[i + 1].at) return fly(readShot(b, 1), readShot(blocks[i + 1], 0), (y - b.end) / tl.flight);
+    }
+    return readShot(blocks[blocks.length - 1], 1);
+  }
+  const yOfEl = el => {
+    const b = blocks.find(b => b.el.contains(el));
+    if (!b) return el === main || main.contains(el) ? 0 : null;
+    const y = relRect(el, b.el).y + Math.min(el.offsetHeight, H * 0.5) / 2;
+    return b.at + b.hold + clamp(y - b.yTop, 0, b.yBot - b.yTop);
+  };
+
+  /* entering the board: the sections move onto it as blocks */
   function enter() {
-    const y0 = scrollY;
     html.classList.add('board-3d');
     if (hint && coarse) hint.textContent = 'Tap the board to send a pulse';
-    PW = html.clientWidth;
     spacer = document.createElement('div');
     spacer.className = 'scroll-space';
-    spacer.style.height = Math.max(0, document.documentElement.scrollHeight - nav.offsetHeight) + 'px';
-    main.before(spacer);
-    plane = document.createElement('div');
-    plane.className = 'plane';
-    plane.style.width = PW + 'px';
-    plane.style.paddingTop = nav.offsetHeight + 'px';
-    plane.append(main, footer);
-    cssObject = new CSS3DObject(plane);
-    plane.style.userSelect = '';
-    cssObject.rotation.x = -Math.PI / 2;
-    cssObject.scale.setScalar(S);
-    cssScene.add(cssObject);
+    spacer.style.height = '300vh';                     // keeps the scrollbar while the blocks are measured
+    main.after(spacer);
+    blocks = tour.map((t, i) => {
+      const el = document.createElement('div');
+      el.className = 'block';
+      el.style.counterReset = 'sec ' + i;             // keeps the sections' "0N //" numbering
+      el.append(t.sec);
+      if (t.footer) el.append(footer);
+      const obj = new CSS3DObject(el);
+      el.style.userSelect = '';
+      obj.rotation.x = -Math.PI / 2;
+      obj.scale.setScalar(S);
+      const group = new THREE.Group(); group.add(obj); cssScene.add(group);
+      return { ...t, el, group };
+    });
     document.body.append(cssRenderer.domElement);
+    layout();
+  }
+  function layout() {
+    PW = html.clientWidth;
     sizeRenderer();
-    cssRenderer.render(cssScene, view);                 // attaches the plane, so it can be measured
+    const bw = Math.min(1120, PW) + 'px';
+    for (const b of blocks) b.el.style.width = bw;
+    cssRenderer.render(cssScene, view);                 // attaches the blocks, so they can be measured
+    blocks.forEach(measureBlock);
     world = build();
-    plane.style.height = PH + 'px';
-    spacer.style.height = (PH - nav.offsetHeight + H * 0.1) + 'px';
-    cssObject.position.set(0, LIFT, PH * S / 2);
+    tl = timeline();
     renderPass.scene = world.scene;
-    scrollTo({ top: y0, behavior: 'instant' });
-    zc = (scrollY + H / 2) * S;
-    place();
   }
   function leave() {
-    if (plane && spacer) { spacer.after(main, footer); spacer.remove(); plane.remove(); }
+    for (const b of blocks) { main.append(b.sec); }
+    main.after(footer);
+    if (spacer) spacer.remove();
     cssRenderer.domElement.remove();
     html.classList.remove('board-3d', 'board-on');
   }
@@ -1320,6 +1441,7 @@ async function start() {
     buttons.forEach(x => x.setAttribute('aria-pressed', x === b));
     show(b.dataset.src);
   }));
+  let galleryAt = Infinity;
   if (stageEl) {
     stageEl.style.touchAction = 'pan-y';
     stageEl.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; autoSpin = false; stageEl.setPointerCapture(e.pointerId); });
@@ -1330,59 +1452,53 @@ async function start() {
     });
     const end = () => { drag = null; };
     stageEl.addEventListener('pointerup', end); stageEl.addEventListener('pointercancel', end);
-    // load the first board once the frame comes near
-    const yOfStage = () => relRect(stageEl, plane).y;
-    const check = () => { if (Math.abs(yOfStage() - scrollY) < innerHeight * 2.5) { removeEventListener('scroll', check); show(chosen().dataset.src); } };
+    galleryAt = yOfEl(stageEl) ?? Infinity;
+    const check = () => { if (scrollY > galleryAt - innerHeight * 3) { removeEventListener('scroll', check); show(chosen().dataset.src); } };
     addEventListener('scroll', check, { passive: true }); check();
   }
 
-  // A resize changes the page layout, so the board is laid out again (on width changes).
+  // A resize changes the layout, so the board is laid out again (on width changes).
   function rebuild() {
-    const k = scrollY / Math.max(1, scrollMax());
-    PW = html.clientWidth;
-    plane.style.width = PW + 'px';
-    plane.style.height = '';
-    plane.style.paddingTop = nav.offsetHeight + 'px';
-    sizeRenderer();
+    const k = scrollY / Math.max(1, tl.total);
     const old = world;
     if (current) { current.removeFromParent(); current = null; }
-    world = build();
-    plane.style.height = PH + 'px';
-    spacer.style.height = (PH - nav.offsetHeight + H * 0.1) + 'px';
-    cssObject.position.set(0, LIFT, PH * S / 2);
-    renderPass.scene = world.scene;
+    layout();
     dispose(old);
     if (modelCache.size) show(chosen().dataset.src);
-    scrollTo({ top: k * scrollMax(), behavior: 'instant' });
+    scrollTo({ top: k * tl.total, behavior: 'instant' });
   }
   let resizeTimer = 0, lastW = PW;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       try {
-        if (html.clientWidth !== lastW) { lastW = html.clientWidth; rebuild(); } else sizeRenderer();
+        if (html.clientWidth !== lastW) { lastW = html.clientWidth; rebuild(); } else { sizeRenderer(); tl = timeline(); }
       } catch (err) { console.warn('[board]', err); }
     }, 250);
   });
 
-  /* links, keyboard focus and the address hash move the camera, since the page itself is on the board */
-  const yOf = el => relRect(el, plane).y;
-  const goTo = (y, how) => scrollTo({ top: clamp(y, 0, scrollMax()), behavior: reduceMotion ? 'instant' : how });
+  /* links, keyboard focus and the address hash move along the tour */
+  const goTo = (y, how) => scrollTo({ top: clamp(y, 0, tl.total), behavior: reduceMotion ? 'instant' : how });
+  const targetOf = id => {
+    const el = id && document.getElementById(id);
+    const b = el && blocks.find(b => b.el.contains(el));
+    return b ? b.at + b.hold * 0.5 : el ? yOfEl(el) : 0;
+  };
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
-    const id = a.getAttribute('href').slice(1), el = id ? document.getElementById(id) : null;
+    const id = a.getAttribute('href').slice(1);
     e.preventDefault();
-    goTo(el ? yOf(el) - nav.offsetHeight - 24 : 0, 'smooth');
+    goTo(targetOf(id) ?? 0, 'smooth');
     history.replaceState(null, '', id ? '#' + id : location.pathname + location.search);
   });
-  plane.addEventListener('focusin', e => {
-    const y = yOf(e.target), h = e.target.offsetHeight;
-    if (y < scrollY + nav.offsetHeight + 40 || y + h > scrollY + innerHeight * 0.9) goTo(y - innerHeight * 0.4, 'instant');
+  for (const b of blocks) b.el.addEventListener('focusin', e => {
+    const y = yOfEl(e.target);
+    if (y !== null && Math.abs(y - scrollY) > H * 0.25) goTo(y, 'instant');
   });
-  if (location.hash && document.getElementById(location.hash.slice(1))) goTo(yOf(document.getElementById(location.hash.slice(1))) - nav.offsetHeight - 24, 'instant');
+  if (location.hash) goTo(targetOf(location.hash.slice(1)) ?? 0, 'instant');
 
-  /* pointer: a probe light follows it, current surges into the module under it, a click sends a pulse ring */
+  /* pointer: a probe light follows it, current surges into the part under it, a click sends a pulse ring */
   const ndc = new THREE.Vector2(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   let pointerIn = false, hovered = null;
   addEventListener('pointermove', e => {
@@ -1391,8 +1507,8 @@ async function start() {
     ndc.set(e.clientX / W * 2 - 1, -(e.clientY / H) * 2 + 1);
   }, { passive: true });
   html.addEventListener('mouseleave', () => { pointerIn = false; });
-  plane.addEventListener('pointerover', e => { hovered = e.target.closest(MODULES); });
-  plane.addEventListener('pointerleave', () => { hovered = null; });
+  cssRenderer.domElement.addEventListener('pointerover', e => { const p = e.target.closest && e.target.closest(PARTS); hovered = p || null; });
+  cssRenderer.domElement.addEventListener('pointerleave', () => { hovered = null; });
   addEventListener('click', e => {
     if (e.target.closest('a, button, input, select, textarea, label, summary, [contenteditable], .viewer, .picker, nav')) return;
     const sel = getSelection(); if (sel && !sel.isCollapsed) return;
@@ -1402,13 +1518,12 @@ async function start() {
 
   /* loop */
   const timeScale = reduceMotion ? 0.3 : 1;
-  let last = performance.now(), slow = 0, frames = 0, raf = 0;
-  const tilt0 = performance.now() + 350;
+  let last = performance.now(), slow = 0, frames = 0, raf = 0, ys = scrollY;
   {
-    const u1 = world.L.u1, near = u1 && Math.abs(u1[1] - zc) < H * S;
-    uniforms.uBootAt.value.set(near ? u1[0] : 0, 0, near ? u1[1] : zc);
+    const s = shotAt(ys);
+    uniforms.uBootAt.value.set(s.hero ? world.L.u1[0] : s.T[0], 0, s.hero ? world.L.u1[1] : s.T[1]);
   }
-  const tmp = new THREE.Vector3(), focus = new THREE.Vector3(0, 0, zc);
+  const tmp = new THREE.Vector3(), focus = new THREE.Vector3();
   const lightsU = uniforms.uLights.value, lightsC = uniforms.uLightCol.value;
   const at = (tr, d, out) => {
     const { pts } = tr.t, { cum } = tr;
@@ -1424,19 +1539,32 @@ async function start() {
     if (!reduceMotion) uniforms.uBoot.value += dt;
     const w = world;
 
-    // camera: the page point under the screen centre stays 1:1; the page tilts down onto the board once
-    const target = (scrollY + H / 2) * S;
-    zc = reduceMotion ? target : zc + (target - zc) * (1 - Math.exp(-dt * 14));
-    if (!reduceMotion) pitch = 90 - (90 - PITCH) * smooth(0, 1, (now - tilt0) / 1900);
-    place();
+    // camera: follows the scroll position along the tour, eased
+    ys = reduceMotion ? scrollY : ys + (scrollY - ys) * (1 - Math.exp(-dt * 7));
+    const s = shotAt(ys);
+    const cp = Math.cos(s.pitch);
+    camera.position.set(s.T[0] + Math.sin(s.yaw) * cp * s.dist, LIFT + Math.sin(s.pitch) * s.dist, s.T[1] + Math.cos(s.yaw) * cp * s.dist);
+    camera.lookAt(s.T[0], LIFT, s.T[1]);
+    if (s.hero > 0.001) {
+      // in the hero, U1 sits in the page's inspection frame
+      const r = win.getBoundingClientRect();
+      camera.setViewOffset(W, H, -(r.left + r.width / 2 - W / 2) * s.hero, -(r.top + r.height / 2 - H / 2) * s.hero, W, H);
+    } else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    uniforms.uFogDensity.value = TOP ? 0.0001 : 0.3 / s.dist;
+    w.scene.fog.density = uniforms.uFogDensity.value;
+    if (TOP) {
+      const a = W / H, half = Math.max(((B.z1 - B.z0) / 2 + 8) * a, (B.x1 - B.x0) / 2 + 8);
+      Object.assign(top, { left: -half, right: half, top: half / a, bottom: -half / a });
+      top.position.set((B.x0 + B.x1) / 2, 1500, (B.z0 + B.z1) / 2); top.lookAt((B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2); top.updateProjectionMatrix();
+    }
 
-    // current surges into the module under the pointer
-    if (hovered && plane.contains(hovered)) {
-      const r = relRect(hovered, plane);
-      focus.set((r.x + r.w / 2 - PW / 2) * S, 0, (r.y + r.h / 2) * S);
-      uniforms.uFocusR.value += (Math.max(r.w, r.h) * S * 0.75 - uniforms.uFocusR.value) * (1 - Math.exp(-dt * 6));
+    // current surges into the part under the pointer, or else around what the camera looks at
+    const hp = hovered && w.parts.get(hovered);
+    if (hp) {
+      focus.set((hp.x0 + hp.x1) / 2, 0, (hp.z0 + hp.z1) / 2);
+      uniforms.uFocusR.value += (Math.max(hp.x1 - hp.x0, hp.z1 - hp.z0) * 0.75 - uniforms.uFocusR.value) * (1 - Math.exp(-dt * 6));
     } else {
-      focus.set(0, 0, zc);
+      focus.set(s.T[0], 0, s.T[1]);
       uniforms.uFocusR.value += (H * S * 0.6 - uniforms.uFocusR.value) * (1 - Math.exp(-dt * 3));
     }
     uniforms.uFocus.value.lerp(focus, 1 - Math.exp(-dt * 6));

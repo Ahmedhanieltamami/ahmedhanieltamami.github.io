@@ -84,18 +84,26 @@ h1 em{font-style:normal; color:var(--acid); text-shadow:none}
   color:var(--cyan); pointer-events:none}
 .hint::before{content:"> "; color:var(--magenta)}
 
-/* ---- the page on the circuit board (js/board.js) ----
-   board.js lays the page flat on a three.js board (CSS3DRenderer), so the text stays text and the links stay links.
-   Cards, work items, steps and the contact plate become modules soldered onto the board. */
+/* ---- the circuit board (js/board.js) ----
+   The hero stays the page itself, over the board. The sections become blocks lying on the board, drawn with
+   CSS3DRenderer under the same camera, so their text stays text and their links stay links. */
 .board-canvas{position:fixed; left:0; top:0; width:100%; height:100vh; height:100lvh; z-index:0; display:block;
   pointer-events:none; opacity:0; transition:opacity 1.2s ease}
 .board-on .board-canvas{opacity:1}
 .board-3d{scroll-behavior:auto}
+.board-3d main{position:relative; z-index:2}
 .css3d{position:fixed; left:0; top:0; z-index:1}
+.block{padding:40px 44px 48px}
+.block > section{margin:0}
+.block footer{margin-top:40px}
 .board-3d .step{padding:14px 16px 18px; background:var(--plate)}
 .board-3d .stage.viewer{background:none; cursor:grab}
 .board-3d .stage.viewer:active{cursor:grabbing}
 .board-3d .item:hover{transform:none}
+.board-on .facts{--panel:rgba(12,14,22,.8); -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px)}
+.board-on .hero > div:first-child{text-shadow:0 1px 14px var(--void), 0 0 2px var(--void)}
+.board-on .hero h1{text-shadow:-2px 0 rgba(255,46,136,.55), 2px 0 rgba(25,230,240,.55), 0 2px 18px var(--void)}
+@media (max-width:700px){ .block{padding:24px 16px 28px} }
 /* hero: an inspection frame; the board puts U1 in the middle of it */
 .board-window{position:relative; height:440px; pointer-events:none; --b:rgba(25,230,240,.75);
   background:
