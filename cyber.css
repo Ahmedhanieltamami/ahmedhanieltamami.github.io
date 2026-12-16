@@ -112,7 +112,7 @@ h1 em{font-style:normal; color:var(--acid); text-shadow:none}
 .emitter::before{content:""; position:absolute; left:50%; top:11px; width:54px; height:12px; translate:-50% 0; border-radius:50%;
   border:1px solid rgba(25,230,240,.8); box-shadow:0 0 12px rgba(25,230,240,.6), inset 0 0 6px rgba(25,230,240,.6)}
 .card.projecting .emitter{color:var(--cyan)}
-.holo{width:360px; pointer-events:none; visibility:hidden; opacity:0; transition:opacity .25s ease, visibility 0s linear .3s}
+.holo{width:320px; pointer-events:none; visibility:hidden; opacity:0; transition:opacity .25s ease, visibility 0s linear .3s}
 .holo.on{visibility:visible; opacity:1; pointer-events:auto; transition:opacity .2s ease}
 .holo-body{position:relative; padding:10px 10px 6px; transform-origin:50% 100%; scale:1 .04;
   transition:scale .38s cubic-bezier(.2,.9,.25,1.15);
@@ -127,7 +127,14 @@ h1 em{font-style:normal; color:var(--acid); text-shadow:none}
 .holo .fig{margin:0; border:0; filter:drop-shadow(0 0 3px rgba(25,230,240,.9)) drop-shadow(0 0 10px rgba(25,230,240,.35));
   --hairline-plate:rgba(6,40,48,.55); --hairline-hi:#B8FBFF; --hairline-edge:#19E6F0; --hairline-mid:#118C96; --hairline-lo:#0B5059}
 .holo .fig-read{margin:4px 0 0; text-align:center; color:var(--cyan); text-shadow:0 0 6px rgba(25,230,240,.8)}
-.holo-beam{height:64px; margin:0 auto; background:linear-gradient(to top, rgba(25,230,240,.5), rgba(25,230,240,.04));
+.item > .emitter{height:38px; margin:0}
+.holo-body::after{content:""; position:absolute; inset:10px 10px 6px; pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(7,8,13,.32) 0 1px, transparent 1px 3px)}
+.holo-link{display:block}
+.holo img{display:block; width:100%; aspect-ratio:4/3; object-fit:cover; opacity:.9;
+  filter:grayscale(1) sepia(1) hue-rotate(145deg) saturate(2.4) brightness(1.08) contrast(1.15)
+    drop-shadow(0 0 6px rgba(25,230,240,.55))}
+.holo-beam{height:48px; margin:0 auto; background:linear-gradient(to top, rgba(25,230,240,.5), rgba(25,230,240,.04));
   clip-path:polygon(41% 100%, 59% 100%, 100% 0, 0 0)}
 @keyframes holo-flicker{0%{opacity:1} 61%{opacity:.82} 62%{opacity:1} 87%{opacity:.9} 88%{opacity:1}}
 @media (prefers-reduced-motion:reduce){ .holo-body{transition:none} .holo.on .holo-body{animation:none} }

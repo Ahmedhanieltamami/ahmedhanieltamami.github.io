@@ -8,7 +8,7 @@ Regenerate 3D models: `python ../tools/export_glb.py` then compress with gltf-tr
 
 `js/board.js` draws the home page as a circuit board with three.js. The hero stays the page itself, over the board, with U1 in its inspection frame. Scrolling flies the camera from U1 to the sections. Each section lies on the board as a block, turned a different way. The blocks are the real HTML, drawn flat by CSS3DRenderer under the same camera, so text stays selectable and links and buttons still work. The board around them (traces, parts, current pulses) is generated from where the blocks land, so it fits any window size.
 
-- The figures in the Services cards are not drawn on the cards: each card has a projector, and hovering the card (or tapping it once on a touch screen) projects its figure as a hologram.
+- The figures in the Services cards and the photos in the Work cards are not drawn on the cards: each card has a projector, and hovering the card (or tapping it once on a touch screen) projects its figure or photo as a hologram.
 - Without WebGL, or if the board fails, the flat page stays. The "Boards in 3D" gallery then uses `js/viewer.js`.
 - `index.html?board=top` shows the whole board from above (a layout check).
 - `vendor/three/` holds three.js 0.187 as one minified ES module, plus the Draco decoder. `vendor/three/entry.js` lists what the bundle exports: the core, plus the post-processing passes, CSS3DRenderer, GLTFLoader, DRACOLoader, OrbitControls and a few helpers. To rebuild the bundle, run this in a folder with `three@0.187.0` and `esbuild` installed:

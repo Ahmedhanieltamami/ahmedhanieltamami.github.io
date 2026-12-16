@@ -46,6 +46,17 @@ const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const ease = t => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+// Hermite curve from a (leaving with tangent ma) to b (arriving with tangent mb), t in [0, 1].
+function hermite(a, b, ma, mb, t) {
+  const t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = 3 * t2 - 2 * t3, h11 = t3 - t2;
+  return [0, 1].map(j => h00 * a[j] + h10 * ma[j] + h01 * b[j] + h11 * mb[j]);
+}
+// A critically damped spring (as in Unity's SmoothDamp): follows a moving target without jolts or overshoot.
+function damp(cur, target, vel, time, dt) {
+  const w = 2 / time, x = w * dt, k = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const c = cur - target, t = (vel + w * c) * dt;
+  return [target + (c + t) * k, (vel - w * t) * k];
+}
 const nrm = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
 function mulberry32(a) {
   return () => {
@@ -1329,12 +1340,14 @@ async function start() {
     const y = b.yTop + (b.yBot - b.yTop) * clamp(u, 0, 1), T = b.toW(b.wpx / 2, y);
     return { T, yaw: b.yaw * DEG, pitch: PITCH * DEG, dist: Dread };
   }
-  // Between two shots the camera pulls back and turns, then comes down on the next block.
-  function fly(A, Bs, e) {
+  // Between two shots the camera rises a little and turns, then comes down on the next block. The point it looks
+  // at leaves with tangent ma and arrives with tangent mb (the reading motion on either side), so there is no jolt.
+  function fly(A, Bs, e, ma = [0, 0], mb = [0, 0]) {
+    e = clamp(e, 0, 1);
     const k = ease(e), arc = Math.sin(Math.PI * k), span = Math.hypot(Bs.T[0] - A.T[0], Bs.T[1] - A.T[1]);
     let dy = Bs.yaw - A.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     return {
-      T: [A.T[0] + (Bs.T[0] - A.T[0]) * k, A.T[1] + (Bs.T[1] - A.T[1]) * k],
+      T: hermite(A.T, Bs.T, ma, mb, e),
       yaw: A.yaw + dy * k + arc * 0.05 * Math.sign(dy || 1),
       pitch: A.pitch + (Bs.pitch - A.pitch) * k + arc * 3 * DEG,
       dist: (A.dist + (Bs.dist - A.dist) * k) * (1 + arc * (0.08 + 0.17 * Math.min(1, span / 160))),
@@ -1344,9 +1357,9 @@ async function start() {
     const navH = nav.offsetHeight;
     const heroLen = Math.max(H * 0.5, spacer.offsetTop - navH);
     let y = heroLen;
-    const hold = H * 0.06, flight = H * 0.4;
+    const hold = 0, flight = H * 0.5;
     blocks.forEach((b, i) => {
-      b.yTop = Math.min(0.4 * H, b.hpx / 2);
+      b.yTop = Math.min(0.26 * H, b.hpx / 2);         // the block's top starts a quarter down the screen: room for holograms
       b.yBot = Math.max(b.hpx - 0.4 * H, b.hpx / 2);
       const span = 0.45 * H;                         // a block that fits on screen still gets time: the camera drifts down it
       if (i < blocks.length - 1 && b.yBot - b.yTop < span) { const m = (b.yTop + b.yBot) / 2; b.yTop = m - span / 2; b.yBot = m + span / 2; }
@@ -1369,16 +1382,18 @@ async function start() {
     return [i, clamp((y - a) / Math.max(1, b - a), 0, 1)];
   };
   const there = ([i, f]) => { const [a, b] = tl.segs[Math.min(i, tl.segs.length - 1)]; return a + (b - a) * f; };
+  // reading moves the camera's target S board units per pixel along the block's page; over a flight of L pixels
+  const pace = (b, L) => [b.d[0] * S * L, b.d[1] * S * L];
   function shotAt(y) {
     const b0 = blocks[0];
     if (y < tl.heroLen) {
-      const e = smooth(tl.heroLen * 0.35, tl.heroLen, y);
-      return { ...fly(heroShot(), readShot(b0, 0), e), hero: 1 - smooth(0, 0.55, e) };
+      const a = tl.heroLen * 0.35, L = tl.heroLen - a, e = clamp((y - a) / L, 0, 1);
+      return { ...fly(heroShot(), readShot(b0, 0), e, [0, 0], pace(b0, L)), hero: 1 - smooth(0, 0.55, e) };
     }
     for (let i = 0; i < blocks.length; i++) {
-      const b = blocks[i];
-      if (y <= b.end || i === blocks.length - 1) return readShot(b, (y - b.at - b.hold) / Math.max(1, b.yBot - b.yTop));
-      if (y < blocks[i + 1].at) return fly(readShot(b, 1), readShot(blocks[i + 1], 0), (y - b.end) / tl.flight);
+      const b = blocks[i], n = blocks[i + 1];
+      if (y <= b.end || !n) return readShot(b, (y - b.at - b.hold) / Math.max(1, b.yBot - b.yTop));
+      if (y < n.at) return fly(readShot(b, 1), readShot(n, 0), (y - b.end) / tl.flight, pace(b, tl.flight), pace(n, tl.flight));
     }
     return readShot(blocks[blocks.length - 1], 1);
   }
@@ -1389,26 +1404,36 @@ async function start() {
     return b.at + b.hold + clamp(y - b.yTop, 0, b.yBot - b.yTop);
   };
 
-  /* The service figures leave the cards: each card gets a projector, and its figure becomes a hologram that
-     stands up over the card while the card (or the hologram) is under the pointer, or after a tap. */
+  /* Nothing pictorial is printed on the board. Each card that had a figure or an image gets a projector instead,
+     and the picture becomes a hologram that stands up over the card while the card (or the hologram) is under the
+     pointer or has keyboard focus. On touch screens the first tap projects; on a link the second tap follows it. */
+  const HOLO_FROM = [
+    { sel: '.services .card', label: true, take: c => { const f = c.querySelector('.fig'); return f && !f.hidden ? [f, c.querySelector('.fig-read')] : []; } },
+    { sel: '.work .item', label: false, take: c => [c.querySelector(':scope > img')] },
+  ];
   const holos = [];
   function makeHolos() {
-    for (const card of document.querySelectorAll('.services .card')) {
-      const fig = card.querySelector('.fig'), read = card.querySelector('.fig-read');
-      if (!fig || fig.hidden) continue;
+    for (const src of HOLO_FROM) for (const card of document.querySelectorAll(src.sel)) {
+      const nodes = src.take(card).filter(Boolean);
+      if (!nodes.length) continue;
+      const home = nodes.map(n => [n, n.parentNode, n.nextSibling]);     // to put them back if the board is left
       const em = document.createElement('div');
       em.className = 'emitter'; em.setAttribute('aria-hidden', 'true');
-      em.textContent = coarse ? 'Tap to project' : 'Hover to project';
-      card.insertBefore(em, fig);
+      if (src.label) em.textContent = coarse ? 'Tap to project' : 'Hover to project';
+      card.insertBefore(em, nodes[0]);
       const holo = document.createElement('div'), body = document.createElement('div'), beam = document.createElement('div');
       holo.className = 'holo'; body.className = 'holo-body'; beam.className = 'holo-beam';
-      body.append(fig); if (read) body.append(read);
+      if (card.href) {                                  // a link's hologram is the same link
+        const a = document.createElement('a');
+        a.href = card.href; a.tabIndex = -1; a.setAttribute('aria-hidden', 'true'); a.className = 'holo-link';
+        a.append(...nodes); body.append(a);
+      } else body.append(...nodes);
       holo.append(body, beam);
       holo._card = card;
       const obj = new CSS3DObject(holo);
       obj.scale.setScalar(S);
       const pivot = new THREE.Group(); pivot.add(obj);
-      holos.push({ card, fig, read, em, holo, obj, pivot });
+      holos.push({ card, em, holo, obj, pivot, home, imgs: nodes.filter(n => n.tagName === 'IMG') });
     }
     let timer = 0;
     const show = (h, on) => {
@@ -1421,8 +1446,20 @@ async function start() {
         el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(h, true); });
         el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') show(h, false); });
       }
-      h.card.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') show(h, !h.holo.classList.contains('on')); });
+      h.card.addEventListener('focusin', () => show(h, true));
+      h.card.addEventListener('focusout', () => show(h, false));
+      let touch = false;
+      h.card.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; });
+      h.card.addEventListener('click', e => {
+        if (!touch) return;
+        const on = h.holo.classList.contains('on');
+        if (h.card.href) { if (!on) { e.preventDefault(); show(h, true); } }
+        else show(h, !on);
+      });
     }
+  }
+  function loadHoloImages() {
+    for (const h of holos) for (const img of h.imgs) img.loading = 'eager';
   }
   function placeHolos(b) {
     for (const h of b.holos) {
@@ -1435,8 +1472,7 @@ async function start() {
   function dropHolos() {
     for (const h of holos) {
       h.em.remove();
-      h.card.insertBefore(h.fig, h.card.firstChild);
-      if (h.read) h.fig.after(h.read);
+      for (const [n, parent, next] of h.home.slice().reverse()) parent.insertBefore(n, next);
       h.pivot.removeFromParent(); h.holo.remove();
     }
     holos.length = 0;
@@ -1538,7 +1574,7 @@ async function start() {
     dispose(old);
     if (modelCache.size) show(chosen().dataset.src);
     scrollTo({ top: there(pos), behavior: 'instant' });
-    ys = scrollY;
+    ys = scrollY; yv = 0;
   }
   let resizeTimer = 0, lastW = PW;
   addEventListener('resize', () => {
@@ -1546,7 +1582,7 @@ async function start() {
     resizeTimer = setTimeout(() => {
       try {
         if (html.clientWidth !== lastW) { lastW = html.clientWidth; rebuild(); }
-        else { const pos = where(scrollY); sizeRenderer(); tl = timeline(); scrollTo({ top: there(pos), behavior: 'instant' }); ys = scrollY; }
+        else { const pos = where(scrollY); sizeRenderer(); tl = timeline(); scrollTo({ top: there(pos), behavior: 'instant' }); ys = scrollY; yv = 0; }
       } catch (err) { console.warn('[board]', err); }
     }, 250);
   });
@@ -1571,6 +1607,12 @@ async function start() {
     if (y !== null && Math.abs(y - scrollY) > H * 0.25) goTo(y, 'instant');
   });
   if (location.hash) goTo(targetOf(location.hash.slice(1)) ?? 0, 'instant');
+  // the work images load once the camera gets near them
+  {
+    const workAt = targetOf('work') ?? 0;
+    const near = () => { if (scrollY > workAt - innerHeight * 2.5) { removeEventListener('scroll', near); loadHoloImages(); } };
+    addEventListener('scroll', near, { passive: true }); near();
+  }
 
   /* pointer: a probe light follows it, current surges into the part under it, a click sends a pulse ring */
   const ndc = new THREE.Vector2(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
@@ -1596,10 +1638,10 @@ async function start() {
 
   /* loop */
   const timeScale = reduceMotion ? 0.3 : 1;
-  let last = performance.now(), slow = 0, frames = 0, raf = 0, ys = scrollY;
+  let last = performance.now(), slow = 0, frames = 0, raf = 0, ys = scrollY, yv = 0;
   // The browser jumps to the address's #section once more when the page finishes loading; put the camera back.
   if (location.hash && document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(() => {
-    goTo(targetOf(location.hash.slice(1)) ?? 0, 'instant'); ys = scrollY;
+    goTo(targetOf(location.hash.slice(1)) ?? 0, 'instant'); ys = scrollY; yv = 0;
   }), { once: true });
   {
     const s = shotAt(ys);
@@ -1622,7 +1664,7 @@ async function start() {
     const w = world;
 
     // camera: follows the scroll position along the tour, eased
-    ys = reduceMotion ? scrollY : ys + (scrollY - ys) * (1 - Math.exp(-dt * 7));
+    if (reduceMotion) { ys = scrollY; yv = 0; } else [ys, yv] = damp(ys, scrollY, yv, 0.3, dt);
     const s = shotAt(ys);
     const cp = Math.cos(s.pitch);
     camera.position.set(s.T[0] + Math.sin(s.yaw) * cp * s.dist, LIFT + Math.sin(s.pitch) * s.dist, s.T[1] + Math.cos(s.yaw) * cp * s.dist);
