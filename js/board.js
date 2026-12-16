@@ -51,6 +51,42 @@ function hermite(a, b, ma, mb, t) {
   const t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = 3 * t2 - 2 * t3, h11 = t3 - t2;
   return [0, 1].map(j => h00 * a[j] + h10 * ma[j] + h01 * b[j] + h11 * mb[j]);
 }
+const hermite1 = (a, b, ma, mb, t) => {
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * ma + (3 * t2 - 2 * t3) * b + (t3 - t2) * mb;
+};
+// A polyline with its running lengths, and the point a given distance along it.
+function withLengths(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, len: cum[cum.length - 1] };
+}
+function along({ pts, cum, len }, d) {
+  d = clamp(d, 0, len);
+  let lo = 1, hi = cum.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < d) lo = m + 1; else hi = m; }
+  const f = (d - cum[lo - 1]) / ((cum[lo] - cum[lo - 1]) || 1);
+  return [pts[lo - 1][0] + (pts[lo][0] - pts[lo - 1][0]) * f, pts[lo - 1][1] + (pts[lo][1] - pts[lo - 1][1]) * f];
+}
+// Corner cutting (Chaikin), cutting at most r units off each corner; the end points and end directions stay.
+function roundCorners(p, r) {
+  const o = [p[0]];
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], q = Math.min(0.25, r / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1));
+    if (i > 0) o.push([a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]);
+    if (i < p.length - 2) o.push([b[0] - (b[0] - a[0]) * q, b[1] - (b[1] - a[1]) * q]);
+  }
+  o.push(p[p.length - 1]);
+  return o;
+}
+// The camera's way between two sections: from point a, along a bus corridor, to point b.
+// raw follows the copper exactly (the packet of current is placed on it); smooth is what the camera follows.
+function ridePath(a, corridor, b) {
+  const raw = withLengths(clean([a, ...corridor, b]));
+  let pts = raw.pts;
+  for (let k = 0; k < 3; k++) pts = roundCorners(pts, 6);
+  return { raw, smooth: withLengths(pts), s0: Math.hypot(corridor[0][0] - a[0], corridor[0][1] - a[1]), len: raw.len };
+}
 // A critically damped spring (as in Unity's SmoothDamp): follows a moving target without jolts or overshoot.
 function damp(cur, target, vel, time, dt) {
   const w = 2 / time, x = w * dt, k = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
@@ -108,16 +144,20 @@ function frame(b) {
   b.poly = (r, cut) => [[r.x + cut, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h - cut], [r.x + r.w - cut, r.y + r.h], [r.x, r.y + r.h], [r.x, r.y + cut]]
     .map(([x, y]) => b.toW(x, y));
 }
-// A staircase: each block starts beside the end of the one before, turned the way TOUR says.
-function placeBlocks(blocks, gap) {
+// A staircase with room between the blocks: each block starts a long run past the end of the one before and off
+// to the side, turned the way TOUR says, so the bus that joins them (and the camera that rides it) has a way to go.
+function placeBlocks(blocks, g) {
   let prev = null;
   for (const b of blocks) {
     b.w = b.wpx * S; b.h = b.hpx * S;
     const a = b.yaw * DEG, d = [Math.round(Math.sin(a)), Math.round(Math.cos(a))];
     let s;
-    if (!prev) s = [-b.w / 2 - 6, 72];
-    else if (b.yaw === prev.yaw) s = [prev.e[0] + prev.d[0] * gap, prev.e[1] + prev.d[1] * gap];
-    else s = [prev.e[0] + prev.d[0] * (gap + b.w / 2) - d[0] * prev.w / 2, prev.e[1] + prev.d[1] * (gap + b.w / 2) - d[1] * prev.w / 2];
+    if (!prev) s = [-30, g.first];
+    else if (b.yaw === prev.yaw) s = [prev.e[0] + prev.d[0] * g.run * 2, prev.e[1] + prev.d[1] * g.run * 2];
+    else {
+      const k = b.w / 2 + g.run;
+      s = [prev.e[0] + prev.d[0] * k + d[0] * g.side, prev.e[1] + prev.d[1] * k + d[1] * g.side];
+    }
     b.s = s; b.e = [s[0] + d[0] * b.h, s[1] + d[1] * b.h];
     b.c = [(s[0] + b.e[0]) / 2, (s[1] + b.e[1]) / 2];
     frame(b);
@@ -152,7 +192,7 @@ function buildLayout(M, budget) {
   const rr = (a, b) => a + (b - a) * rnd();
   const chance = p => rnd() < p;
   const L = {
-    traces: [], vias: [], pads: [], pins: [], posts: [], bodies: [], passives: [], labels: [], silk: [],
+    traces: [], vias: [], pads: [], pins: [], posts: [], bodies: [], passives: [], labels: [], silk: [], rides: [],
     parts: [], shadows: [], pours: [], leds: [], lit: [], slabs: [], u1: null, mount: null,
   };
 
@@ -464,6 +504,7 @@ function buildLayout(M, budget) {
     const made = [];
     for (let i = 0; i < n; i++) {
       let pts = offsetLine(corridor, (i - (n - 1) / 2) * pitch);
+      const off = from.heads ? polyLen([...from.heads[i], pts[0]]) : 0;   // how far along the lane the corridor starts
       if (from.heads) pts = [...from.heads[i], ...pts];
       if (o.endVia && i % 2 === 0) { const e = pts[pts.length - 1]; pts.push([e[0] - to.N[0] * 1.2, e[1] - to.N[1] * 1.2]); }
       const t = trace(pts, {
@@ -471,12 +512,14 @@ function buildLayout(M, budget) {
         trail: o.trail ?? 3, gain: o.gain ?? 1.05, burst: o.burst ?? 0.5,
       });
       if (!t) continue;
+      if (o.ride !== undefined) { t.ride = o.ride; t.rideOff = off; }
       const end = t.pts[t.pts.length - 1];
       if (o.endVia) via(end[0], end[1], t, 1, { r: 0.42, mark: false });
       else if (o.endPad !== false) edgePad(end, to.N);
       if (!from.heads) edgePad(t.pts[0], from.N);
       made.push(t);
     }
+    if (o.ride !== undefined && made.length) L.rides[o.ride] = { corridor };
     return made;
   }
   const centre = m => [(m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2];
@@ -487,18 +530,6 @@ function buildLayout(M, budget) {
   }
   // The world side of a block that is its page's top (text sits above that edge of a part).
   const topSide = b => Object.keys(SIDE_N).find(s => SIDE_N[s][0] === -b.d[0] && SIDE_N[s][1] === -b.d[1]);
-  // Into a module through the edge that faces the source best; the next edges if that one cannot be reached.
-  function toModule(from, m, n, pitch, o, skip = []) {
-    if (!from || !m) return null;
-    const [mx, mz] = centre(m), f = from.c;
-    const sides = [['T', mz - f[1]], ['B', f[1] - mz], ['L', mx - f[0]], ['R', f[0] - mx]].filter(s => !skip.includes(s[0])).sort((a, b) => b[1] - a[1]).map(s => s[0]);
-    for (const side of sides.slice(0, 3)) {
-      const along = side === 'T' || side === 'B' ? clamp((f[0] - m.x0) / (m.x1 - m.x0), 0.2, 0.8) : clamp((f[1] - m.z0) / (m.z1 - m.z0), 0.2, 0.8);
-      const made = bus(from, edgePort(m, side, n, pitch, along), n, pitch, o);
-      if (made) return made;
-    }
-    return null;
-  }
   const lit = t => { if (t) L.lit.push(t); };
 
   /* ---------------- the blocks: text on clean solder mask, raised parts, a silkscreen frame ---------------- */
@@ -609,16 +640,23 @@ function buildLayout(M, budget) {
     if (p) U9 = ic({ x: snapX(p[0]), z: snapZ(p[1]), w: 4.9, d: 3.9, n: [4, 0], pitch: 1.27, h: 1.5, pinLen: 1.0, ref: 'U9' });
     break;
   }
-  // USB-C on the board's south edge, under the last block.
+  // USB-C: J1 on the north edge near U1 (USB data and VBUS), J2 on the south edge under the last block.
   const lastB = blocks[blocks.length - 1];
-  const J1 = { x: snapX(centre(lastB)[0]), z: B.z1 - 4.2 };
-  L.parts.push({ type: 'usbc', x: J1.x, z: J1.z, flip: true });
-  markRect(J1.x - 6, J1.z - 5, J1.x + 6, B.z1, true); shadow(J1.x, J1.z - 0.6, 11, 9, 0.9);
-  const jx = k => J1.x - 2.75 + k * 0.5;
-  for (let k = 0; k < 12; k++) L.pads.push({ x: jx(k), z: J1.z - 4.6, sx: 0.28, sz: 1.2 });
-  for (const sx of [-1, 1]) L.pads.push({ x: J1.x + sx * 4.3, z: J1.z - 4.0, sx: 1.0, sz: 1.8 }, { x: J1.x + sx * 4.3, z: J1.z + 0.8, sx: 1.0, sz: 2.0 });
-  label('J1', J1.x - 6.4, J1.z - 4.4, 0.8, 'ref', { align: 'right' });
-  const jPort = k0 => { const e = [snapX((jx(k0) + jx(k0 + 1)) / 2), J1.z - 5.0]; return { e, c: [e[0], snapZ(e[1] - 3.2)], N: [0, -1] }; };
+  function usbc(ref, x, south) {
+    const z = south ? B.z1 - 4.2 : B.z0 + 4.2, k = south ? -1 : 1;      // k: into the board
+    L.parts.push({ type: 'usbc', x, z, flip: south });
+    markRect(x - 6, south ? z - 5 : B.z0, x + 6, south ? B.z1 : z + 5, true); shadow(x, z + k * 0.6, 11, 9, 0.9);
+    const jx = n => x - 2.75 + n * 0.5;
+    for (let n = 0; n < 12; n++) L.pads.push({ x: jx(n), z: z + k * 4.6, sx: 0.28, sz: 1.2 });
+    for (const sx of [-1, 1]) L.pads.push({ x: x + sx * 4.3, z: z + k * 4.0, sx: 1.0, sz: 1.8 }, { x: x + sx * 4.3, z: z - k * 0.8, sx: 1.0, sz: 2.0 });
+    label(ref, x - 6.4, z + k * 4.4, 0.8, 'ref', { align: 'right' });
+    return {
+      x, z,
+      port: n0 => { const e = [snapX((jx(n0) + jx(n0 + 1)) / 2), z + k * 5.0]; return { e, c: [e[0], snapZ(e[1] + k * 3.2)], N: [0, k] }; },
+      vbus: sx => { const e = [snapX(x + sx * 4.3), z + k * 4.9]; return { e, c: [e[0], snapZ(z + k * 8.2)], N: [0, k] }; },
+    };
+  }
+  const J1 = usbc('J1', snapX(40), false), J2 = usbc('J2', snapX(centre(lastB)[0]), true);
 
   /* ---------------- nets ---------------- */
   const pickSide = (chip, t) => {
@@ -635,30 +673,33 @@ function buildLayout(M, budget) {
       { w: 0.7, kind: 1, dir: -1, speed: 13, period: 64, trail: 9, gain: 1.15, burst: 0.25, name: 'supply' });
     if (lanes && lanes[2]) { const t = lanes[2]; t.period = t.len + 40; t.burst = 0; t.gain = 1.4; lit(t); }
   }
+  // USB 2.0 pair from U1 to the receptacle (before the fan-outs, so its pins are not boxed in)
+  {
+    const usb = bus(chipPort(U1, 'N', 2, 0.5, 1), J1.port(7), 2, 0.5,
+      { w: 0.26, kind: 2, dir: -1, speed: 46, exact: true, trail: 4, gain: 1.35, burst: 0, endPad: false, name: 'usb' });
+    if (usb && usb.length === 2) { const P = Math.max(usb[0].len, usb[1].len) + 60; usb.forEach(t => { t.period = P; t.phase = 0; }); lit(usb[0]); }
+  }
   if (memory) bus(chipPort(U1, 'N', 8, 1.0, -0.5), edgePort(memory, facing(memory, [U1.x, U1.z], ['L', 'R']), 8, 1.0), 8, 1.0, { speed: 34, endVia: true, name: 'memory' });
   // fan-outs that dive into via fields north and west of U1
   bus(chipPort(U1, 'N', 10, 1.0, 0.5), field(U1.x + 22, U1.z - 44, [0, 1]), 10, 1.0, { speed: 30, endVia: true, name: 'north field' });
   bus(chipPort(U1, 'W', 6, 1.0, 0), field(U1.x - 46, U1.z + 6, [1, 0]), 6, 1.0, { kind: 3, speed: 26, endVia: true, name: 'west field' });
-  // U1 into the blocks, and each block into the next one down the tour
-  if (blocks[0]) toModule(chipPort(U1, 'S', 6, 1.0, -0.5), outer(blocks[0]), 6, 1.0, { speed: 30, name: 'U1-' + blocks[0].ref });
-  if (blocks[2]) toModule(chipPort(U1, 'S', 4, 1.1, 0.6), outer(blocks[2]), 4, 1.1, { speed: 30, name: 'U1-' + blocks[2].ref });
-  {
-    const usb = bus(chipPort(U1, 'E', 2, 0.5, 0.7), jPort(7), 2, 0.5,
-      { w: 0.26, kind: 2, dir: -1, speed: 46, exact: true, trail: 4, gain: 1.35, burst: 0, endPad: false, name: 'usb' });
-    if (usb && usb.length === 2) { const P = Math.max(usb[0].len, usb[1].len) + 60; usb.forEach(t => { t.period = P; t.phase = 0; }); lit(usb[0]); }
-  }
+  // U1 into the first block, and each block into the next: from the middle of one block's foot to the middle of the
+  // next one's head. The camera rides these buses between sections.
+  const bottomSide = b => Object.keys(SIDE_N).find(k => SIDE_N[k][0] === b.d[0] && SIDE_N[k][1] === b.d[1]);
+  if (blocks[0]) bus(chipPort(U1, 'S', 6, 1.0), edgePort(outer(blocks[0]), topSide(blocks[0]), 6, 1.0, 0.5), 6, 1.0,
+    { speed: 30, ride: 0, name: 'U1-' + blocks[0].ref });
   for (let i = 0; i + 1 < blocks.length; i++) {
-    const a = outer(blocks[i]), b = outer(blocks[i + 1]);
-    toModule(edgePort(a, facing(a, centre(b)), 4, 1.1, 0.5), b, 4, 1.1, { speed: 24, name: blocks[i].ref + '-' + blocks[i + 1].ref });
+    const a = blocks[i], b = blocks[i + 1];
+    bus(edgePort(outer(a), bottomSide(a), 4, 1.1, 0.5), edgePort(outer(b), topSide(b), 4, 1.1, 0.5), 4, 1.1,
+      { speed: 24, ride: i + 1, name: a.ref + '-' + b.ref });
   }
   {
     const o = outer(lastB);
-    bus(edgePort(o, 'B', 2, 0.5, clamp((J1.x - o.x0) / (o.x1 - o.x0), 0.2, 0.8)), jPort(4), 2, 0.5, { w: 0.26, kind: 2, speed: 30, burst: 0.4, endPad: false, name: 'contact-J1' });
+    bus(edgePort(o, 'B', 2, 0.5, clamp((J2.x - o.x0) / (o.x1 - o.x0), 0.2, 0.8)), J2.port(4), 2, 0.5, { w: 0.26, kind: 2, speed: 30, burst: 0.4, endPad: false, name: 'contact-J2' });
   }
-  // VBUS from the receptacle back to the power stage
+  // VBUS from the receptacle to the power stage
   if (power) {
-    const from = { e: [snapX(J1.x + 4.3), J1.z - 4.9], c: [snapX(J1.x + 4.3), snapZ(J1.z - 8.2)], N: [0, -1] };
-    const lanes = bus(from, edgePort(power, facing(power, [J1.x, J1.z]), 1, 1, 0.5), 1, 1, { w: 1.6, kind: 1, dir: 1, speed: 15, trail: 8, gain: 1.2, burst: 0, name: 'vbus' });
+    const lanes = bus(J1.vbus(1), edgePort(power, facing(power, [J1.x, J1.z]), 1, 1, 0.5), 1, 1, { w: 1.6, kind: 1, dir: 1, speed: 15, trail: 8, gain: 1.2, burst: 0, name: 'vbus' });
     if (lanes && lanes[0]) { lanes[0].period = lanes[0].len + 50; lit(lanes[0]); }
   }
   // LED lanes from U9; pulses reach D1, D2, D3, D4 in turn
@@ -903,7 +944,7 @@ uniform vec3 uFocus; uniform float uFocusR;
 uniform vec3 uPointer; uniform float uPointerOn;
 uniform vec4 uWave; uniform float uBoot; uniform vec3 uBootAt;
 uniform vec3 uFogColor; uniform float uFogDensity;
-uniform vec4 uLights[5]; uniform vec3 uLightCol[5];
+uniform vec4 uLights[6]; uniform vec3 uLightCol[6];
 vec3 kindColor(float k) { return k < 0.5 ? uColors[0] : k < 1.5 ? uColors[1] : k < 2.5 ? uColors[2] : uColors[3]; }
 float activity(float seed, float burst) {
   float s = sin(uTime * (0.22 + 0.55 * fract(seed * 13.7)) + seed * 41.0);
@@ -920,15 +961,16 @@ float waveRing(vec3 w) {
 }
 vec3 lightAt(vec3 w) {
   vec3 s = vec3(0.0);
-  for (int i = 0; i < 5; i++) { vec3 d = uLights[i].xyz - w; s += uLightCol[i] * uLights[i].w / (1.0 + dot(d, d) * 0.15); }
+  for (int i = 0; i < 6; i++) { vec3 d = uLights[i].xyz - w; s += uLightCol[i] * uLights[i].w / (1.0 + dot(d, d) * 0.15); }
   return s;
 }
 `;
 const TRACE_VS = /* glsl */`
-attribute float aDist; attribute float aSide; attribute vec4 aI1; attribute vec4 aI2; attribute vec4 aI3;
+attribute float aDist; attribute float aSide; attribute vec4 aI1; attribute vec4 aI2; attribute vec4 aI3; attribute vec2 aRide;
 varying float vDist; varying float vSide; varying vec4 vI1; varying vec4 vI2; varying vec4 vI3; varying vec3 vW; varying float vDepth;
+varying vec2 vRide;
 void main() {
-  vDist = aDist; vSide = aSide; vI1 = aI1; vI2 = aI2; vI3 = aI3;
+  vDist = aDist; vSide = aSide; vI1 = aI1; vI2 = aI2; vI3 = aI3; vRide = aRide;
   vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
   vec4 mv = viewMatrix * w; vDepth = -mv.z;
   gl_Position = projectionMatrix * mv;
@@ -936,7 +978,9 @@ void main() {
 const TRACE_FS = /* glsl */`
 ${COMMON}
 uniform vec3 uCopper; uniform vec3 uGap;
+uniform float uRide[6];
 varying float vDist; varying float vSide; varying vec4 vI1; varying vec4 vI2; varying vec4 vI3; varying vec3 vW; varying float vDepth;
+varying vec2 vRide;
 void main() {
   if (vDist > vI2.z && vDist < vI2.w) discard;
   float a = abs(vSide), aa = fwidth(vSide) * 1.5 + 1e-4;
@@ -954,6 +998,13 @@ void main() {
   vec3 c = kindColor(vI1.w);
   vec3 glow = c * (trail * 0.85 + head * 4.0) * vI3.w * act * (0.7 + 0.6 * focus + 1.3 * near);
   glow += c * waveRing(vW) * 3.2;
+  // the packet of current the camera rides with between sections (vRide: which bus, where its corridor starts)
+  if (vRide.x > -0.5) {
+    float r = -1e4;
+    for (int i = 0; i < 6; i++) if (abs(float(i) - vRide.x) < 0.5) r = uRide[i];
+    float d = r - (vDist - vRide.y);
+    glow += c * (d >= 0.0 ? exp(-d / 10.0) * 1.4 + exp(-d * 1.2) * 4.0 : exp(d * 1.2) * 4.0);
+  }
   float reveal = bootMask(vW);
   vec3 col = base * reveal + (glow * reveal + c * bootRing(vW) * 3.0) * cu;
   gl_FragColor = vec4(mix(col, uFogColor, fogF(vDepth)), alpha);
@@ -1044,10 +1095,11 @@ function buildScene(L, uniforms, envTex) {
 
   /* traces */
   const traceGeo = ribbons(L.traces.map(t => ({ pts: t.pts, half: t.w / 2 + 0.13, t })), 0.02, {
-    attrs: [['aDist', 1], ['aSide', 1], ['aI1', 4], ['aI2', 4], ['aI3', 4]],
-    fill(item, dist, [D, Sd, I1, I2, I3]) {
+    attrs: [['aDist', 1], ['aSide', 1], ['aI1', 4], ['aI2', 4], ['aI3', 4], ['aRide', 2]],
+    fill(item, dist, [D, Sd, I1, I2, I3, R]) {
       const t = item.t, ratio = (t.w / 2) / (t.w / 2 + 0.13);
       D.push(dist, dist); Sd.push(1, -1);
+      R.push(t.ride ?? -1, t.rideOff ?? 0, t.ride ?? -1, t.rideOff ?? 0);
       for (let n = 0; n < 2; n++) {
         I1.push(t.len, t.speed, t.seed, t.kind); I2.push(t.period, t.trail, t.cut[0], t.cut[1]); I3.push(ratio, t.phase, t.burst, t.gain);
       }
@@ -1260,8 +1312,9 @@ async function start() {
     uWave: { value: new THREE.Vector4(0, 0, 0, -100) },
     uBoot: { value: reduceMotion ? 100 : 0 }, uBootAt: { value: new THREE.Vector3() },
     uFogColor: { value: new THREE.Color('#07080D') }, uFogDensity: { value: 0.002 },
-    uLights: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) },
-    uLightCol: { value: Array.from({ length: 5 }, () => new THREE.Color()) },
+    uLights: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+    uLightCol: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
+    uRide: { value: new Array(6).fill(-1e4) },
   };
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 4000);
@@ -1297,7 +1350,7 @@ async function start() {
   /* one build: lay the blocks out, then the board around them */
   function build() {
     const t0 = performance.now();
-    placeBlocks(blocks, PW < 700 ? 20 : 34);
+    placeBlocks(blocks, PW < 700 ? { first: 80, run: 34, side: 40 } : { first: 105, run: 46, side: 64 });
     worldBlocks(blocks);
     for (const b of blocks) { b.group.position.set(b.c[0], LIFT, b.c[1]); b.group.rotation.y = b.yaw * DEG; placeHolos(b); }
     const x0 = Math.min(-150, ...blocks.map(b => b.x0)), x1 = Math.max(130, ...blocks.map(b => b.x1));
@@ -1317,11 +1370,12 @@ async function start() {
       return { t, light, cum };
     });
     const probe = new THREE.PointLight(palette[0], 0, 0, 2); scene.add(probe);
+    const rider = new THREE.PointLight(palette[0], 0, 0, 2); scene.add(rider);
     let mount = null;
     if (L.mount) { mount = new THREE.Group(); mount.position.set(L.mount.x, LIFT + 9, L.mount.z); scene.add(mount); }
     const parts = new Map(blocks.flatMap(b => b.parts.map(p => [p.el, p])));
     console.debug(`[board] ${Math.round(B.x1 - B.x0)} × ${Math.round(B.z1 - B.z0)}, ${L.traces.length} traces, ${L.vias.length} vias, ${L.passives.length} passives, ${L.lit.length} lit, in ${Math.round(performance.now() - t0)} ms`);
-    return { scene, leds, travellers, probe, mount, L, parts };
+    return { scene, leds, travellers, probe, rider, mount, L, parts };
   }
   function dispose(w) {
     if (!w) return;
@@ -1353,26 +1407,35 @@ async function start() {
       dist: (A.dist + (Bs.dist - A.dist) * k) * (1 + arc * (0.08 + 0.17 * Math.min(1, span / 160))),
     };
   }
+  const RIDE = 2.4;       // between sections the camera rides at up to this many times the reading pace
   function timeline() {
     const navH = nav.offsetHeight;
     const heroLen = Math.max(H * 0.5, spacer.offsetTop - navH);
-    let y = heroLen;
-    const hold = 0, flight = H * 0.5;
     blocks.forEach((b, i) => {
       b.yTop = Math.min(0.26 * H, b.hpx / 2);         // the block's top starts a quarter down the screen: room for holograms
       b.yBot = Math.max(b.hpx - 0.4 * H, b.hpx / 2);
       const span = 0.45 * H;                         // a block that fits on screen still gets time: the camera drifts down it
       if (i < blocks.length - 1 && b.yBot - b.yTop < span) { const m = (b.yTop + b.yBot) / 2; b.yTop = m - span / 2; b.yBot = m + span / 2; }
-      b.at = y; b.hold = hold;                       // the camera arrives at b.at, holds, then reads
-      y += hold + (b.yBot - b.yTop);
+      b.hold = 0;
+    });
+    const rides = world.L.rides, heroA = heroLen * 0.35;
+    const hero = { a: heroA, L: heroLen - heroA, ride: rides[0] ? ridePath(heroShot().T, rides[0].corridor, readShot(blocks[0], 0).T) : null };
+    let y = heroLen;
+    blocks.forEach((b, i) => {
+      b.at = y;
+      y += b.yBot - b.yTop;
       b.end = y;
-      if (i < blocks.length - 1) y += flight;
+      const n = blocks[i + 1];
+      if (!n) return;
+      b.ride = rides[i + 1] ? ridePath(readShot(b, 1).T, rides[i + 1].corridor, readShot(n, 0).T) : null;
+      b.flightL = b.ride ? clamp(b.ride.len / (S * RIDE), 0.6 * H, 2.4 * H) : 0.5 * H;
+      y += b.flightL;
     });
     spacer.style.height = Math.max(0, y + innerHeight - spacer.offsetTop) + 'px';
-    // the scroll range in pieces: the hero, then each block's stay and the flight after it
+    // the scroll range in pieces: the hero, then each block's stay and the ride after it
     const segs = [[0, heroLen]];
     blocks.forEach((b, i) => { segs.push([b.at, b.end]); if (i < blocks.length - 1) segs.push([b.end, blocks[i + 1].at]); });
-    return { heroLen, flight, total: y, segs };
+    return { heroLen, hero, total: y, segs };
   }
   // A scroll position as (piece, fraction), so a new layout can put the camera back where it was.
   const where = y => {
@@ -1384,16 +1447,34 @@ async function start() {
   const there = ([i, f]) => { const [a, b] = tl.segs[Math.min(i, tl.segs.length - 1)]; return a + (b - a) * f; };
   // reading moves the camera's target S board units per pixel along the block's page; over a flight of L pixels
   const pace = (b, L) => [b.d[0] * S * L, b.d[1] * S * L];
+  // Riding a bus: the camera's target moves along the copper with the packet of current, leaving and arriving at
+  // reading pace (m0, m1: units per unit of e), while the heading turns from one section's to the next.
+  function rideShot(A, Bs, R, e, m0, m1, id) {
+    e = clamp(e, 0, 1);
+    const d = clamp(hermite1(0, R.len, m0, m1, e), 0, R.len), k = ease(e), arc = Math.sin(Math.PI * k);
+    let dy = Bs.yaw - A.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    return {
+      T: along(R.smooth, d / R.len * R.smooth.len),
+      yaw: A.yaw + dy * k,
+      pitch: A.pitch + (Bs.pitch - A.pitch) * k + arc * 6 * DEG,
+      dist: (A.dist + (Bs.dist - A.dist) * k) * (1 + arc * 0.2),
+      ride: [id, d - R.s0], rideOn: clamp(Math.min(e, 1 - e) * 10, 0, 1),
+    };
+  }
   function shotAt(y) {
-    const b0 = blocks[0];
+    const b0 = blocks[0], h = tl.hero;
     if (y < tl.heroLen) {
-      const a = tl.heroLen * 0.35, L = tl.heroLen - a, e = clamp((y - a) / L, 0, 1);
-      return { ...fly(heroShot(), readShot(b0, 0), e, [0, 0], pace(b0, L)), hero: 1 - smooth(0, 0.55, e) };
+      const e = clamp((y - h.a) / h.L, 0, 1), A = heroShot(), Bs = readShot(b0, 0);
+      const shot = h.ride ? rideShot(A, Bs, h.ride, e, 0, S * h.L, 0) : fly(A, Bs, e, [0, 0], pace(b0, h.L));
+      return { ...shot, hero: 1 - smooth(0, 0.55, e) };
     }
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i], n = blocks[i + 1];
       if (y <= b.end || !n) return readShot(b, (y - b.at - b.hold) / Math.max(1, b.yBot - b.yTop));
-      if (y < n.at) return fly(readShot(b, 1), readShot(n, 0), (y - b.end) / tl.flight, pace(b, tl.flight), pace(n, tl.flight));
+      if (y < n.at) {
+        const e = (y - b.end) / b.flightL, A = readShot(b, 1), Bs = readShot(n, 0);
+        return b.ride ? rideShot(A, Bs, b.ride, e, S * b.flightL, S * b.flightL, i + 1) : fly(A, Bs, e, pace(b, b.flightL), pace(n, b.flightL));
+      }
     }
     return readShot(blocks[blocks.length - 1], 1);
   }
@@ -1674,6 +1755,12 @@ async function start() {
       const r = win.getBoundingClientRect();
       camera.setViewOffset(W, H, -(r.left + r.width / 2 - W / 2) * s.hero, -(r.top + r.height / 2 - H / 2) * s.hero, W, H);
     } else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    // the packet of current under the camera, and the light that rides with it
+    const rv = uniforms.uRide.value, rOn = s.ride ? s.rideOn : 0;
+    rv.fill(-1e4);
+    if (s.ride) rv[s.ride[0]] = s.ride[1];
+    w.rider.position.set(s.T[0], 2.4, s.T[1]); w.rider.intensity = 40 * rOn;
+    lightsU[5].set(s.T[0], 2.4, s.T[1], 3 * rOn); lightsC[5].copy(palette[0]);
     uniforms.uFogDensity.value = TOP ? 0.0001 : 0.3 / s.dist;
     w.scene.fog.density = uniforms.uFogDensity.value;
     if (TOP) {
