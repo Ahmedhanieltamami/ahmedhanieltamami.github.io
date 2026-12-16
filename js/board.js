@@ -645,17 +645,10 @@ function buildLayout(M, budget) {
 
   /* ---------------- block furniture ---------------- */
   const blocks = M.blocks;
-  // Gallery: a 2 × 12 header and four standoff pads under the floating board.
+  // Gallery: four standoff pads under the floating board, and nothing else under it (a part there reads as the
+  // model's own: a header under it looked like the board's pins).
   for (const b of blocks) if (b.stage) {
     const s = b.stage, w = s.x1 - s.x0, d = s.z1 - s.z0, [x, z] = centre(s);
-    const hz = z + b.d[1] * d * 0.08, hx = x + b.d[0] * w * 0.08;
-    L.parts.push({ type: 'header', x: hx, z: hz, n: 12, pitch: 2.54, rot: b.d[0] ? Math.PI / 2 : 0 });
-    shadow(hx, hz, b.d[0] ? 7 : 32.5, b.d[0] ? 32.5 : 7, 0.9);
-    for (let k = 0; k < 12; k++) for (const o of [-1.27, 1.27]) {
-      const px = b.d[0] ? hx + o : hx + (k - 5.5) * 2.54, pz = b.d[0] ? hz + (k - 5.5) * 2.54 : hz + o;
-      L.posts.push({ x: px, z: pz });
-      L.vias.push({ x: px, z: pz, r: 0.85, t: null, u: 0, hole: 0, bright: 0.9 });
-    }
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) L.vias.push({ x: x + dx * w * 0.36, z: z + dz * d * 0.34, r: 2.2, t: null, u: 0, hole: 0.5, bright: 1 });
     L.mount = { x, z, w, d };
   }
@@ -1295,14 +1288,46 @@ function buildScene(L, uniforms, envTex) {
 const draco = new DRACOLoader().setDecoderPath(new URL('../vendor/three/draco/', import.meta.url).href);
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 const modelCache = new Map();
+// The exports colour their parts from a small palette texture, with a second one for roughness (G) and metalness (B).
+// Black plastic comes out pure black or dark grey, glossy or fully metallic: either way it takes no light here, so the
+// parts read as holes. Every dark entry becomes a matte, non-metallic charcoal, which shows the parts' shapes.
+function liftBlacks(m) {
+  const read = tex => {
+    const im = tex && tex.image;
+    if (!im || !im.width) return null;
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+    return { c, x, d: x.getImageData(0, 0, c.width, c.height) };
+  };
+  const base = read(m.map);
+  if (!base) return;
+  const mr = m.metalnessMap === m.roughnessMap ? read(m.metalnessMap) : null;
+  const same = mr && mr.c.width === base.c.width && mr.c.height === base.c.height;
+  const b = base.d.data;
+  let n = 0;
+  for (let i = 0; i < b.length; i += 4) {
+    if (Math.max(b[i], b[i + 1], b[i + 2]) > 60) continue;
+    b[i] = 64; b[i + 1] = 67; b[i + 2] = 76; n++;                                   // slate charcoal, about 5% reflectance
+    if (same) { const r = mr.d.data; r[i + 1] = Math.max(r[i + 1], 150); r[i + 2] = 0; }   // roughness about 0.6, no metal
+  }
+  if (!n) return;
+  for (const [t, v] of [[m.map, base], ...(same ? [[m.metalnessMap, mr]] : [])]) {
+    v.x.putImageData(v.d, 0, 0);
+    t.image = v.c; t.needsUpdate = true;
+  }
+}
 function loadModel(src, envTex) {
   if (!modelCache.has(src)) {
     const p = gltfLoader.loadAsync(src).then(gltf => {
       const root = gltf.scene;
+      const seen = new Set();
       root.traverse(o => {
         if (!o.isMesh) return;
         // the exports are fully metallic and lit mostly by the room environment: keep them under the bloom threshold
-        for (const m of [].concat(o.material)) { m.envMap = envTex; m.envMapIntensity = 0.42; if (m.color) m.color.multiplyScalar(0.82); }
+        for (const m of [].concat(o.material)) {
+          m.envMap = envTex; m.envMapIntensity = 0.42; if (m.color) m.color.multiplyScalar(0.82);
+          if (!seen.has(m)) { seen.add(m); liftBlacks(m); }
+        }
       });
       const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
       root.position.sub(c);
@@ -1656,6 +1681,10 @@ async function start() {
 
   /* gallery: the chosen board floats over the header in the "Boards in 3D" frame */
   let current = null, token = 0, spin = 0.6, tiltX = 0.15, drag = null, autoSpin = !reduceMotion;
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+  const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0);
+  const galleryYaw = ((stageEl && blocks.find(b => b.el.contains(stageEl))) || { yaw: 0 }).yaw * DEG;   // the section the gallery lies in
+  let loadSoon = () => {};
   const chosen = () => buttons.find(b => b.getAttribute('aria-pressed') === 'true') || buttons[0];
   async function show(src) {
     if (!world || !world.mount) return;
@@ -1683,14 +1712,20 @@ async function start() {
     stageEl.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; autoSpin = false; stageEl.setPointerCapture(e.pointerId); });
     stageEl.addEventListener('pointermove', e => {
       if (!drag || drag.id !== e.pointerId) return;
-      spin += (e.clientX - drag.x) * 0.01; tiltX = clamp(tiltX + (e.clientY - drag.y) * 0.006, -0.7, 0.9);
+      spin += (e.clientX - drag.x) * 0.01; tiltX = clamp(tiltX + (e.clientY - drag.y) * 0.006, -0.2, 0.6);
       drag.x = e.clientX; drag.y = e.clientY;
     });
     const end = () => { drag = null; };
     stageEl.addEventListener('pointerup', end); stageEl.addEventListener('pointercancel', end);
     galleryAt = yOfEl(stageEl) ?? Infinity;
-    const check = () => { if (scrollY > galleryAt - innerHeight * 3) { removeEventListener('scroll', check); show(chosen().dataset.src); } };
+    // The model loads once the board is up and the browser is idle (on the hero, where a short stall goes unseen),
+    // or sooner if the tour gets near the gallery first. Loading it mid-ride stalls the ride.
+    let asked = false;
+    const load = () => { if (asked) return; asked = true; removeEventListener('scroll', check); show(chosen().dataset.src); };
+    const check = () => { if (scrollY > galleryAt - innerHeight * 3) load(); };
     addEventListener('scroll', check, { passive: true }); check();
+    const idle = window.requestIdleCallback || (f => setTimeout(f, 300));
+    loadSoon = () => setTimeout(() => idle(load, { timeout: 2000 }), 1200);
   }
 
   // A resize changes the layout, so the board is laid out again (on width changes).
@@ -1859,7 +1894,9 @@ async function start() {
     // the gallery board turns slowly until someone drags it
     if (w.mount) {
       if (autoSpin) spin += dt * 0.35;
-      w.mount.rotation.set(tiltX, spin, 0, 'XYZ');
+      // spin about the board's own axis, then tilt toward the camera, whichever way the section lies
+      qa.setFromAxisAngle(AXIS_Y, galleryYaw); qb.setFromAxisAngle(AXIS_X, tiltX); qc.setFromAxisAngle(AXIS_Y, spin);
+      w.mount.quaternion.copy(qa).multiply(qb).multiply(qc);
       w.mount.position.y = LIFT + 9 + Math.sin(t * 0.8) * 0.5;
     }
 
@@ -1870,7 +1907,7 @@ async function start() {
       slow = dt > 1 / 40 ? slow + 1 : Math.max(0, slow - 1);
       if (slow > 90 && dpr > 0.6) { dpr = Math.max(0.6, renderer.getPixelRatio() * 0.8); slow = 0; sizeRenderer(); }
     }
-    if (frames === 2) { html.classList.add('board-on'); bootEnd(); }
+    if (frames === 2) { html.classList.add('board-on'); bootEnd(); loadSoon(); }
   }
   await nextPaint();
   try { await renderer.compileAsync(world.scene, view); } catch (e) { /* they compile on the first frame instead */ }
