@@ -278,6 +278,9 @@ section[id] > h2::before{content:"0" counter(sec) " //"; display:block; font:500
 .contact h2{margin-bottom:6px}
 .contact p{margin:0; color:var(--muted)}
 footer{border-top:1px solid var(--line); padding:24px 0 40px; color:var(--muted); font:400 12px var(--mono); letter-spacing:.03em}
+footer .credit{display:block; margin-top:8px}
+footer .credit a{color:var(--text); text-decoration:none; border-bottom:1px solid var(--cyan)}
+footer .credit a:hover, footer .credit a:focus-visible{color:var(--cyan)}
 
 @media (max-width:900px){
   .hero{grid-template-columns:1fr; padding:40px 0; gap:28px}
