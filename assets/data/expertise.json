@@ -1,0 +1,44 @@
+{
+	"sectionLabel": "Services",
+	"title": "Services",
+	"subtitle": "Fixed-price where the scope is clear. Every delivery includes the source files, not just outputs.",
+	"items": [
+		{
+			"icon": "phone",
+			"iconLabel": "A device opened into its layers: glass, circuit board, battery and shell",
+			"name": "PCB design in KiCad",
+			"description": "Schematic, layout and a fabrication package you can send straight to JLCPCB or PCBWay. The layout's intent is written down as rules with reasons (how close each bypass capacitor sits, how long a switch node may be), and the board has to pass them, not only the fab limits.",
+			"tags": [
+				"Mixed-signal and precision analog",
+				"2- and 4-layer boards, power stages to 48 V",
+				"Gerbers, drill, IPC netlist, BOM, pick-and-place, 3D"
+			],
+			"note": "34 of 34 design-intent rules pass on the 48 V motor driver."
+		},
+		{
+			"icon": "terminal",
+			"iconLabel": "A terminal window scrolling through its history",
+			"name": "STM32 firmware",
+			"description": "Bare-metal and HAL firmware in C, written against the real board, not a dev kit. USB that enumerates without a bridge chip, and fault handling that holds up in the field: a watchdog that runs, safe EEPROM writes, and a record of why a unit rebooted.",
+			"tags": [
+				"ADC, USB, UART, SPI, I²C drivers",
+				"Sensors and data acquisition",
+				"Bring-up and debugging on hardware",
+				"Every change costed in flash and SRAM"
+			],
+			"note": "~3,700 lines of C on the 24-bit DAQ; the ADC driver alone is ~1,260."
+		},
+		{
+			"icon": "loupe",
+			"iconLabel": "A magnifying loupe moving across a ruled sheet",
+			"name": "Schematic review",
+			"description": "A second engineer checks your schematic before you pay for layout and fabrication. On my own 48 V motor driver, review found the battery connector's polarity swapped against its footprint and the current sense taken through pour resistance, both before anything was built.",
+			"tags": [
+				"Block-by-block and pin-by-pin",
+				"Written defect report, ranked",
+				"Optional call to walk through it"
+			],
+			"price": "from $250 · 2 days"
+		}
+	]
+}

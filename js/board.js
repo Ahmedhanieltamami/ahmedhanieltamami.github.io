@@ -12,6 +12,7 @@
 // Dev aid: index.html?board=top shows the whole board from above.
 
 import * as THREE from '../vendor/three/three.min.js';
+import { ready as contentReady, SECTIONS } from './content.js';
 
 const {
   EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment, RoundedBoxGeometry,
@@ -1348,6 +1349,9 @@ async function fontsReady() {
 }
 
 async function start() {
+  const files = await contentReady;                     // the sections are rendered from assets/data first
+  bootStep('content', `${files} files`);
+  if (files < SECTIONS.length) return false;            // a section without its data stays flat
   const nav = document.querySelector('nav'), main = document.querySelector('main'), footer = document.querySelector('body > footer');
   const win = document.querySelector('.board-window'), hint = win && win.querySelector('.hint');
   const stageEl = document.getElementById('viewer'), statusEl = stageEl && stageEl.querySelector('.viewer-status');
@@ -1920,6 +1924,7 @@ async function start() {
 
 // Without WebGL the flat page stays, with its own small viewer for the gallery.
 async function fallbackGallery() {
+  await contentReady;
   const stage = document.getElementById('viewer');
   if (!stage) return;
   const { mountViewer } = await import('./viewer.js');

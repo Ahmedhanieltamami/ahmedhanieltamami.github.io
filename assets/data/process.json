@@ -1,0 +1,27 @@
+{
+	"sectionLabel": "Process",
+	"title": "How a project runs",
+	"subtitle": "Short loops, written decisions, and a board you can hold at the end.",
+	"items": [
+		{
+			"name": "Scope",
+			"description": "A call and a one-page spec: what the board must do, cost target, enclosure, quantities. The cost target settles early choices, such as two layers or four.",
+			"outcome": "You get the spec, agreed in writing."
+		},
+		{
+			"name": "Schematic",
+			"description": "Parts chosen for availability, one sheet per function so each block can be reviewed on its own. Reviewed with you before any layout starts.",
+			"outcome": "You get the schematic and a BOM with orderable part numbers."
+		},
+		{
+			"name": "Layout",
+			"description": "Noisy parts placed away from quiet ones, a test point on every rail, routing against written design rules until DRC is clean.",
+			"outcome": "You get Gerbers, drill files, IPC netlist and placement file."
+		},
+		{
+			"name": "Firmware & bring-up",
+			"description": "Drivers and application code, tested on the fabricated board through the test points and debug header designed in from the start.",
+			"outcome": "You get the source and a board that runs."
+		}
+	]
+}

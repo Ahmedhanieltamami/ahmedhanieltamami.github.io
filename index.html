@@ -16,6 +16,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="cyber.css">
 <link rel="modulepreload" href="vendor/three/three.min.js">
+<link rel="preload" as="fetch" href="assets/data/expertise.json" crossorigin>
+<link rel="preload" as="fetch" href="assets/data/projects.json" crossorigin>
+<link rel="preload" as="fetch" href="assets/data/boards.json" crossorigin>
+<link rel="preload" as="fetch" href="assets/data/process.json" crossorigin>
 <script>
 // The loading screen shows while the 3D board is built (js/board.js ends it on the board's first frame). Without
 // JavaScript it never shows; if the board has not started in 20 s, the plain page shows instead.
@@ -30,6 +34,7 @@ setTimeout(function () { document.documentElement.classList.remove('booting'); }
   <div class="boot-trace"><div class="boot-fill"><i></i></div></div>
   <ol class="boot-log">
     <li data-step="engine" class="now"><span>Loading the 3D engine</span><i></i><b></b></li>
+    <li data-step="content"><span>Loading the content</span><i></i><b></b></li>
     <li data-step="fonts"><span>Loading fonts</span><i></i><b></b></li>
     <li data-step="route"><span>Routing the board</span><i></i><b></b></li>
     <li data-step="shaders"><span>Compiling shaders</span><i></i><b></b></li>
@@ -39,7 +44,7 @@ setTimeout(function () { document.documentElement.classList.remove('booting'); }
 
 <nav><div class="wrap">
   <a class="brand" href="#"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="30" height="30" style="vertical-align:-8px;margin-right:10px" aria-hidden="true"><path d="M4.5 0.5 L31.5 0.5 L31.5 27.5 L27.5 31.5 L0.5 31.5 L0.5 4.5 Z" fill="#0D0F17" stroke="#19E6F0" stroke-width="1.0"/><g transform="translate(2.95817 9.875) scale(0.0465779)"><path d="M68 0 L275 0 L275 263 L206 263 L206 183 L86 263 L0 263 L0 58 Z M106 62 L206 62 L206 110 L68 198 L68 90 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M292 0 L360 0 L360 263 L292 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M493 0 L560 0 L560 263 L493 263 Z" fill="#F3F6FF" fill-rule="evenodd"/><path d="M360 100 L443 100 Q480 108 480 163 L360 163 Z" fill="#3BFFA8" fill-rule="evenodd"/></g></svg>Ahmed_Hani <span>PCB // FIRMWARE // IoT</span></a>
-  <ul><li><a href="#services">Services</a></li><li><a href="#work">Work</a></li><li><a href="#boards">3D boards</a></li><li><a href="#process">Process</a></li></ul>
+  <ul></ul>
   <a class="btn" href="https://www.upwork.com/freelancers/~01e4284d3324532310">Hire me</a>
 </div></nav>
 
@@ -68,99 +73,14 @@ setTimeout(function () { document.documentElement.classList.remove('booting'); }
     <div><b>14</b><span>field failures fixed in firmware</span></div>
   </div>
 
-  <section id="services" data-board="services">
-    <h2>Services</h2>
-    <p class="sec-sub">Fixed-price where the scope is clear. Every delivery includes the source files, not just outputs.</p>
-    <div class="services">
-      <div class="card">
-        <div class="fig" id="fig-pcb"></div><span class="fig-read" data-for="fig-pcb" aria-hidden="true"></span>
-        <h3>PCB design in KiCad</h3>
-        <p>Schematic, layout and a fabrication package you can send straight to JLCPCB or PCBWay. The layout's intent is written down as rules with reasons (how close each bypass capacitor sits, how long a switch node may be), and the board has to pass them, not only the fab limits.</p>
-        <ul><li>Mixed-signal and precision analog</li><li>2- and 4-layer boards, power stages to 48 V</li><li>Gerbers, drill, IPC netlist, BOM, pick-and-place, 3D</li></ul>
-        <p class="note">34 of 34 design-intent rules pass on the 48 V motor driver.</p>
-      </div>
-      <div class="card">
-        <div class="fig" id="fig-fw"></div><span class="fig-read" data-for="fig-fw" aria-hidden="true"></span>
-        <h3>STM32 firmware</h3>
-        <p>Bare-metal and HAL firmware in C, written against the real board, not a dev kit. USB that enumerates without a bridge chip, and fault handling that holds up in the field: a watchdog that runs, safe EEPROM writes, and a record of why a unit rebooted.</p>
-        <ul><li>ADC, USB, UART, SPI, I²C drivers</li><li>Sensors and data acquisition</li><li>Bring-up and debugging on hardware</li><li>Every change costed in flash and SRAM</li></ul>
-        <p class="note">~3,700 lines of C on the 24-bit DAQ; the ADC driver alone is ~1,260.</p>
-      </div>
-      <div class="card">
-        <div class="fig" id="fig-review"></div><span class="fig-read" data-for="fig-review" aria-hidden="true"></span>
-        <h3>Schematic review</h3>
-        <p>A second engineer checks your schematic before you pay for layout and fabrication. On my own 48 V motor driver, review found the battery connector's polarity swapped against its footprint and the current sense taken through pour resistance, both before anything was built.</p>
-        <ul><li>Block-by-block and pin-by-pin</li><li>Written defect report, ranked</li><li>Optional call to walk through it</li></ul>
-        <span class="price">from $250 · 2 days</span>
-      </div>
-    </div>
-  </section>
+  <!-- The sections' content is in assets/data (one JSON file each); js/content.js renders it here. -->
+  <section id="services" data-board="services"></section>
 
-  <section id="work" data-board="work">
-    <h2>Selected work</h2>
-    <p class="sec-sub">Real boards with real numbers. Each case study says plainly what was built, what was measured, and what is still open.</p>
-    <div class="work">
-      <a class="item" href="work/03-24bit-daq.html"><img src="img/01-daq-board-firmware.jpg" alt="24-bit USB DAQ board render" loading="lazy" decoding="async">
-        <div><h3>24-bit USB DAQ — board and firmware</h3><p>Six differential inputs digitised to 24 bits, three analog outputs and sixteen digital I/O, streamed to a PC over USB with no bridge chip. The switching supply sits in the corner furthest from the analog inputs. Fabricated and running.</p>
-          <ul class="specs"><li><b>277</b>parts</li><li><b>1,342</b>tracks, 2 layers</li><li><b>~3,700</b>lines of C</li></ul></div></a>
-      <a class="item" href="work/05-industrial-controller.html"><img src="img/02-industrial-controller.jpg" alt="Industrial controller board render" loading="lazy" decoding="async">
-        <div><h3>319-part industrial controller</h3><p>Runs a parking lane from a roadside cabinet on 24 V: loop detectors, card readers, barrier, lights, ticket printer and voice prompts. Converted from Proteus to KiCad in seven sheets, then the V7 board around an STM32F407.</p>
-          <ul class="specs"><li><b>319</b>parts</li><li><b>2,381</b>tracks, 292 vias</li><li><b>0</b>unrouted</li></ul></div></a>
-      <a class="item" href="work/01-gas-instrument-board-set.html"><img src="img/03-gas-analyser-6-boards.jpg" alt="Four of the six gas analyser boards" loading="lazy" decoding="async">
-        <div><h3>Six-board gas analyser electronics</h3><p>Signal front end, flow control, heater, fan and ignition, seven-channel temperature sensing and the interconnect, all by one engineer. Two layers by cost target, so the ground returns carried the design.</p>
-          <ul class="specs"><li><b>6 of 6</b>fabricated</li><li><b>420</b>parts</li><li><b>3,234</b>tracks</li></ul></div></a>
-      <a class="item" href="work/06-gas-chromatograph-system.html"><img src="img/04-gas-chromatograph-system.jpg" alt="3D model of a rack-mounted gas chromatograph" loading="lazy" decoding="async">
-        <div><h3>Gas chromatograph — system design</h3><p>Two flame-ionisation detectors, hydrogen fuel, five mass-flow controllers and a column oven in one 3U rack unit. Flame-out, over-temperature and hydrogen shut-off are designed to work in hardware, whatever the firmware does. Layout in progress.</p>
-          <ul class="specs"><li><b>455</b>parts, detector board</li><li><b>12</b>schematic sheets</li><li><b>50</b>wiring connections</li></ul></div></a>
-      <a class="item" href="work/04-controller-reliability.html"><img src="img/05-firmware-14-fixes.jpg" alt="14 field failures fixed" loading="lazy" decoding="async">
-        <div><h3>14 field failures fixed in firmware</h3><p>A gate controller in the field kept hanging. Its watchdog had never run, an EEPROM write order caused a boot loop, and a remote server could choose the recursion depth. Fixed on the deployed ATmega2560, with no hardware change.</p>
-          <ul class="specs"><li><b>14</b>failure modes</li><li><b>+3.0%</b>flash</li><li><b>+3.3%</b>SRAM</li></ul></div></a>
-      <a class="item" href="work/02-fid-acquisition-chain.html"><img src="img/06-fid-measured-data.jpg" alt="Plot of 4,451 measured samples" loading="lazy" decoding="async">
-        <div><h3>FID readout — 4,451 measured samples</h3><p>Detector current runs from picoamps to microamps. A LOG101 log amplifier fits five decades into one LTC2440 24-bit converter. I brought up the isolated readout, wrote the host tools and documented the calibration.</p>
-          <ul class="specs"><li><b>52 Hz</b>sample rate</li><li><b>200 nV</b>median step</li><li><b>85.6 s</b>captured</li></ul></div></a>
-      <a class="item" href="work/07-iot-sensor-node.html"><img src="img/07-iot-sensor-node.jpg" alt="3D render of a small sensor board with a USB-C connector and a radio module" loading="lazy" decoding="async">
-        <div><span class="tag">Reference design · not fabricated</span><h3>Wi-Fi 6 sensor node, 4 layers</h3><p>ESP32-C6, USB-C charger with power path, fuel gauge, buck-boost 3.3 V rail, humidity and motion sensing on 45 × 30 mm. Nine reproducible layout rounds took it from 46 errors and 13 open connections to none.</p>
-          <ul class="specs"><li><b>59</b>parts, 0402</li><li><b>4</b>layers</li><li><b>24 / 24</b>rules pass</li></ul></div></a>
-      <a class="item" href="work/08-bldc-motor-driver.html"><img src="img/08-bldc-motor-driver.jpg" alt="3D render of a motor-driver board with three columns of power transistors" loading="lazy" decoding="async">
-        <div><span class="tag">Reference design · not fabricated</span><h3>48 V BLDC motor driver, 4 layers</h3><p>Six 100 V MOSFETs in three identical phase cells, a 1 mΩ Kelvin shunt per phase into the STM32G4's own op-amps, CAN and Hall inputs. Two independent reviews; the first found real blockers, and all were fixed.</p>
-          <ul class="specs"><li><b>166</b>parts</li><li><b>10 A</b>rms per phase</li><li><b>34 / 34</b>rules pass</li></ul></div></a>
-    </div>
-  </section>
+  <section id="work" data-board="work"></section>
 
-  <section id="boards" data-board="boards">
-    <h2>Boards in 3D</h2>
-    <p class="sec-sub">Exported straight from the board files. Drag a board to turn it.</p>
-    <div class="gallery">
-      <div class="picker" role="group" aria-label="Choose a board">
-        <button data-src="3d/daq-24bit.glb" data-role="Six differential inputs to 24 bits, analog and digital I/O, USB to a PC." data-tracks="1,342" data-vias="150" data-layers="2" data-case="work/03-24bit-daq.html" aria-pressed="true">24-bit USB DAQ<small>277 parts · fabricated</small></button>
-        <button data-src="3d/industrial-controller.glb" data-role="Parking-lane controller: Ethernet, USB, four RS-232 ports, isolated field inputs." data-tracks="2,381" data-vias="292" data-layers="2" data-case="work/05-industrial-controller.html" aria-pressed="false">Industrial controller<small>319 parts · fully routed</small></button>
-        <button data-src="3d/temp-sensor.glb" data-role="Seven identical temperature channels, each with its own conditioning stage." data-tracks="1,671" data-vias="137" data-layers="2" data-case="work/01-gas-instrument-board-set.html" aria-pressed="false">7-channel temperature<small>172 parts · fabricated</small></button>
-        <button data-src="3d/signal-front.glb" data-role="The gas analyser’s low-level measurement chain." data-tracks="475" data-vias="35" data-layers="2" data-case="work/01-gas-instrument-board-set.html" aria-pressed="false">Signal front end<small>73 parts · fabricated</small></button>
-        <button data-src="3d/heater.glb" data-role="Switches the gas analyser’s heated zone." data-tracks="337" data-vias="2" data-layers="2" data-case="work/01-gas-instrument-board-set.html" aria-pressed="false">Heater &amp; relay<small>74 parts · fabricated</small></button>
-        <button data-src="3d/flow.glb" data-role="Regulates the gas flow through the analyser." data-tracks="400" data-vias="55" data-layers="2" data-case="work/01-gas-instrument-board-set.html" aria-pressed="false">Gas flow control<small>44 parts · fabricated</small></button>
-        <button data-src="3d/fan-ignition.glb" data-role="Airflow and the safe ignition sequence." data-tracks="176" data-vias="10" data-layers="2" data-case="work/01-gas-instrument-board-set.html" aria-pressed="false">Fan &amp; ignition<small>51 parts · fabricated</small></button>
-      </div>
-      <div class="stage viewer" id="viewer" role="img" aria-label="Rotatable 3D model of the selected board">
-        <span class="viewer-status" role="status" aria-live="polite"></span>
-      </div>
-      <div class="board-spec">
-        <p>Six differential inputs to 24 bits, analog and digital I/O, USB to a PC.</p>
-        <dl><div><dt>tracks</dt><dd>1,342</dd></div><div><dt>vias</dt><dd>150</dd></div><div><dt>layers</dt><dd>2</dd></div></dl>
-        <a href="work/03-24bit-daq.html">Read the case study</a>
-      </div>
-    </div>
-  </section>
+  <section id="boards" data-board="boards"></section>
 
-  <section id="process" data-board="process">
-    <h2>How a project runs</h2>
-    <p class="sec-sub">Short loops, written decisions, and a board you can hold at the end.</p>
-    <div class="steps">
-      <div class="step"><h3>Scope</h3><p>A call and a one-page spec: what the board must do, cost target, enclosure, quantities. The cost target settles early choices, such as two layers or four.</p><p class="out">You get the spec, agreed in writing.</p></div>
-      <div class="step"><h3>Schematic</h3><p>Parts chosen for availability, one sheet per function so each block can be reviewed on its own. Reviewed with you before any layout starts.</p><p class="out">You get the schematic and a BOM with orderable part numbers.</p></div>
-      <div class="step"><h3>Layout</h3><p>Noisy parts placed away from quiet ones, a test point on every rail, routing against written design rules until DRC is clean.</p><p class="out">You get Gerbers, drill files, IPC netlist and placement file.</p></div>
-      <div class="step"><h3>Firmware &amp; bring-up</h3><p>Drivers and application code, tested on the fabricated board through the test points and debug header designed in from the start.</p><p class="out">You get the source and a board that runs.</p></div>
-    </div>
-  </section>
+  <section id="process" data-board="process"></section>
 
   <section data-board="contact">
     <div class="contact">
@@ -173,33 +93,7 @@ setTimeout(function () { document.documentElement.classList.remove('booting'); }
 <footer><div class="wrap">Ahmed Hani · Cairo, Egypt · Electronics hardware, embedded firmware &amp; IoT.
   Client work shown with permission; customer and product names removed.</div></footer>
 
-<script type="module">
-// Isometric line figures that answer the pointer: https://github.com/lucasmarkes/hairline (MIT)
-import { phone, terminal, loupe } from './vendor/hairline/index.js';
-const figures = [
-  ['fig-pcb', phone, 'A device opened into its layers: glass, circuit board, battery and shell'],
-  ['fig-fw', terminal, 'A terminal window scrolling through its history'],
-  ['fig-review', loupe, 'A magnifying loupe moving across a ruled sheet'],
-];
-for (const [id, make, label] of figures) {
-  const el = document.getElementById(id);
-  const read = document.querySelector(`[data-for="${id}"]`);
-  try { make(el, { label, theme: 'dark', intensity: 0.6, onRead: t => { read.textContent = t === 'rest' ? '' : t; } }); }
-  catch (e) { el.hidden = true; read.hidden = true; }   // the page works without the figures
-}
-</script>
-<script>
-// "Boards in 3D": the chosen board's numbers under the model.
-(() => {
-  const spec = document.querySelector('.board-spec');
-  if (!spec) return;
-  const [role, link] = [spec.querySelector('p'), spec.querySelector('a')], dd = spec.querySelectorAll('dd');
-  document.querySelectorAll('.picker button').forEach(b => b.addEventListener('click', () => {
-    const d = b.dataset;
-    role.textContent = d.role; [d.tracks, d.vias, d.layers].forEach((v, i) => { dd[i].textContent = v; }); link.href = d.case;
-  }));
-})();
-</script>
+<script type="module" src="js/content.js"></script>
 <script type="module" src="js/board.js" onerror="document.documentElement.classList.remove('booting')"></script>
 </body>
 </html>
