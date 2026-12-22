@@ -42,7 +42,7 @@
 					"label": "unrouted"
 				}
 			],
-			"description": "Runs a parking lane from a roadside cabinet on 24 V: loop detectors, card readers, barrier, lights, ticket printer and voice prompts. Converted from Proteus to KiCad in seven sheets, then the V7 board around an STM32F407.",
+			"description": "Runs a parking lane from a roadside cabinet on 24 V: loop detectors, card readers, barrier, lights, ticket printer and voice prompts. Converted from Proteus to KiCad in seven sheets, then the V7 board around an STM32F407. Fabricated and assembled.",
 			"link": "work/05-industrial-controller.html"
 		},
 		{

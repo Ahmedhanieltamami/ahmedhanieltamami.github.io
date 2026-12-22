@@ -121,6 +121,15 @@ footer{gap:16px; flex-wrap:wrap}
       board goes into an enclosure and is serviced by someone who is not me.</li>
   </ul>
 
+  <figure class="light" style="max-width:560px">
+    <img src="../img/photos/daq-24bit-bench.jpg" width="1200" height="1361" style="height:auto" loading="lazy" decoding="async"
+         alt="Photo of the assembled green data acquisition board, powered, with a USB cable on the right and two twisted signal pairs on the analog input terminals on the left">
+    <figcaption>
+      The built board, powered over its supply terminal, with USB connected and signal pairs on two analog
+      inputs. The terminal block for digital inputs 5–8 is not fitted on this unit. Background and maker’s marks removed.
+    </figcaption>
+  </figure>
+
   <h2>The firmware</h2>
   <p>
     <span class="mono">STM32G474CBT6</span>, about 3,700 hand-written lines of C, not counting CubeMX-generated code; the precision ADC driver alone is about 1,260 lines. The converter is read over SPI; the host
