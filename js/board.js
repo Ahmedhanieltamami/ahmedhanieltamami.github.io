@@ -35,7 +35,7 @@ const TOUR = [
   { find: () => document.getElementById('process'), yaw: 90, ref: 'M4' },
   { find: () => document.querySelector('.contact')?.closest('section'), yaw: 0, ref: 'M5', footer: true },
 ];
-const PARTS = '.services .card, .work .item, .picker, .board-spec, .step, .contact';   // raised modules inside the blocks
+const PARTS = '.services .card, .work .item, .picker, .board-spec, .step, .about, .contact';   // raised modules inside the blocks
 const HOLO_TILT = 22;     // the holograms lean back toward the camera by this much (degrees)
 const TEXTS = 'section > h2, .sec-sub, footer .wrap, .viewer-status';     // text lying on bare solder mask
 
@@ -207,7 +207,7 @@ function measureBlock(b) {
   const el = b.el;
   b.wpx = el.offsetWidth; b.hpx = el.offsetHeight;
   const local = sel => [...el.querySelectorAll(sel)].filter(e => e.offsetWidth > 0).map(e => ({ el: e, ...relRect(e, el) }));
-  b.partsL = local(PARTS).map(p => ({ ...p, cut: p.el.matches('.card, .item, .contact') ? parseFloat(getComputedStyle(p.el).getPropertyValue('--cut')) || 14 : 0 }));
+  b.partsL = local(PARTS).map(p => ({ ...p, cut: p.el.matches('.card, .item, .about, .contact') ? parseFloat(getComputedStyle(p.el).getPropertyValue('--cut')) || 14 : 0 }));
   b.textsL = local(TEXTS);
   const st = el.querySelector('.viewer');
   b.stageL = st && st.offsetWidth ? relRect(st, el) : null;

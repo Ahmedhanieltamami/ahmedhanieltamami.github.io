@@ -5,8 +5,8 @@
 	"projects": [
 		{
 			"title": "24-bit USB DAQ — board and firmware",
-			"art": "img/01-daq-board-firmware.jpg",
-			"artAlt": "24-bit USB DAQ board render",
+			"art": "img/photos/daq-card.jpg",
+			"artAlt": "Photo of the assembled 24-bit USB DAQ board, powered, with USB and signal wires connected",
 			"meta": [
 				{
 					"value": "277",
@@ -26,8 +26,8 @@
 		},
 		{
 			"title": "319-part industrial controller",
-			"art": "img/02-industrial-controller.jpg",
-			"artAlt": "Industrial controller board render",
+			"art": "img/photos/controller-v7-card.jpg",
+			"artAlt": "Photo of the assembled industrial controller board held in one hand",
 			"meta": [
 				{
 					"value": "319",

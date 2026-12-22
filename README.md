@@ -13,7 +13,7 @@ The home page's sections are data, in `assets/data/`, one JSON file each, in the
 | `boards.json` | Boards in 3D | `boards` | `title`, `tag`, `model` (the `.glb`), `description`, `tracks`, `vias`, `layers`, `link` |
 | `process.json` | How a project runs | `items` | `name`, `description`, `outcome` |
 
-`js/content.js` fetches them (the page preloads them), renders the sections into their empty `<section>` shells in `index.html` and the links in the navigation, then the board is built (`js/board.js` waits for it). To change the content, edit the JSON; the order in a file is the order on the page. The hero, the four figures under it and the contact block are still in `index.html`. If a file fails to load, its section and its navigation link are left out and the page stays flat. The sections need JavaScript to show.
+`js/content.js` fetches them (the page preloads them), renders the sections into their empty `<section>` shells in `index.html` and the links in the navigation, then the board is built (`js/board.js` waits for it). To change the content, edit the JSON; the order in a file is the order on the page. The hero, the four figures under it, the About text and the contact block are still in `index.html`. If a file fails to load, its section and its navigation link are left out and the page stays flat. The sections need JavaScript to show.
 
 Regenerate 3D models: `python ../tools/export_glb.py` then compress with gltf-transform (see ../tools).
 

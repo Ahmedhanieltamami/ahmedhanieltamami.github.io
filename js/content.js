@@ -77,7 +77,8 @@ export function processHtml(data) {
     </div>`;
 }
 
-export const navHtml = files => SECTIONS.map((s, i) => (files[i] ? `<li><a href="#${s.id}">${esc(files[i].sectionLabel)}</a></li>` : '')).join('');
+export const navHtml = files => SECTIONS.map((s, i) => (files[i] ? `<li><a href="#${s.id}">${esc(files[i].sectionLabel)}</a></li>` : '')).join('')
+  + '<li><a href="#about">About</a></li>';                // in index.html, above the contact block
 
 /* ---------------- in the browser ---------------- */
 
