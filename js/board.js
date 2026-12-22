@@ -30,7 +30,7 @@ const EDGE = 3.4, CLEAR = 0.42, CELL = 0.5;
 // Each turns a quarter from the one before, so the tour runs in a loop around U1: east, south, west, north.
 const TOUR = [
   { find: () => document.getElementById('services'), yaw: 0, ref: 'M1' },
-  { find: () => document.getElementById('work'), yaw: 270, ref: 'M2', wide: true },
+  { find: () => document.getElementById('work'), yaw: 270, ref: 'M2', wide: false },
   { find: () => document.getElementById('boards'), yaw: 180, ref: 'M3' },
   { find: () => document.getElementById('process'), yaw: 90, ref: 'M4' },
   { find: () => document.querySelector('.contact')?.closest('section'), yaw: 0, ref: 'M5', footer: true },

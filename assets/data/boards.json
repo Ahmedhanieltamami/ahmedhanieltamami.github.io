@@ -22,56 +22,6 @@
 			"vias": "292",
 			"layers": "2",
 			"link": "work/05-industrial-controller.html"
-		},
-		{
-			"title": "7-channel temperature",
-			"tag": "172 parts · fabricated",
-			"model": "3d/temp-sensor.glb",
-			"description": "Seven identical temperature channels, each with its own conditioning stage.",
-			"tracks": "1,671",
-			"vias": "137",
-			"layers": "2",
-			"link": "work/01-gas-instrument-board-set.html"
-		},
-		{
-			"title": "Signal front end",
-			"tag": "73 parts · fabricated",
-			"model": "3d/signal-front.glb",
-			"description": "The gas analyser’s low-level measurement chain.",
-			"tracks": "475",
-			"vias": "35",
-			"layers": "2",
-			"link": "work/01-gas-instrument-board-set.html"
-		},
-		{
-			"title": "Heater & relay",
-			"tag": "74 parts · fabricated",
-			"model": "3d/heater.glb",
-			"description": "Switches the gas analyser’s heated zone.",
-			"tracks": "337",
-			"vias": "2",
-			"layers": "2",
-			"link": "work/01-gas-instrument-board-set.html"
-		},
-		{
-			"title": "Gas flow control",
-			"tag": "44 parts · fabricated",
-			"model": "3d/flow.glb",
-			"description": "Regulates the gas flow through the analyser.",
-			"tracks": "400",
-			"vias": "55",
-			"layers": "2",
-			"link": "work/01-gas-instrument-board-set.html"
-		},
-		{
-			"title": "Fan & ignition",
-			"tag": "51 parts · fabricated",
-			"model": "3d/fan-ignition.glb",
-			"description": "Airflow and the safe ignition sequence.",
-			"tracks": "176",
-			"vias": "10",
-			"layers": "2",
-			"link": "work/01-gas-instrument-board-set.html"
 		}
 	]
 }

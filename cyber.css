@@ -248,7 +248,7 @@ section[id] > h2::before{content:"0" counter(sec) " //"; display:block; font:500
   color:var(--magenta)}
 
 .gallery{display:grid; grid-template-columns:250px 1fr; gap:20px}
-.picker{display:flex; flex-direction:column; gap:6px; grid-row:span 2}
+.picker{display:flex; flex-direction:column; gap:6px; grid-row:span 2; align-self:start}
 .picker button{font:600 14px var(--display); letter-spacing:.04em; text-transform:uppercase; text-align:left; padding:12px 14px;
   border:0; border-left:2px solid var(--edge); background:var(--plate); color:var(--text); cursor:pointer}
 .picker button small{display:block; margin-top:2px; color:var(--muted); font:400 12px var(--mono); letter-spacing:.02em;
@@ -279,7 +279,7 @@ section[id] > h2::before{content:"0" counter(sec) " //"; display:block; font:500
   clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
 .about p{margin:0 0 12px; max-width:44em; color:var(--muted)}
 .about .note{margin:0; font:500 12.5px/1.55 var(--mono); color:var(--cyan)}
-@media (max-width:700px){ .about{grid-template-columns:1fr; gap:20px; padding:24px} .about img{max-width:200px} }
+@media (max-width:700px){ .about{grid-template-columns:1fr; gap:20px; padding:24px} .about img{max-width:240px; margin:0 auto} }
 
 .contact{padding:44px; display:flex; justify-content:space-between; align-items:center; gap:24px; --cut:22px}
 .contact{background:linear-gradient(120deg, rgba(25,230,240,.07), transparent 45%, rgba(255,46,136,.08)), var(--panel)}

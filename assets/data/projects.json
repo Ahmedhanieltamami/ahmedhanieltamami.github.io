@@ -46,51 +46,9 @@
 			"link": "work/05-industrial-controller.html"
 		},
 		{
-			"title": "Six-board gas analyser electronics",
-			"art": "img/03-gas-analyser-6-boards.jpg",
-			"artAlt": "Four of the six gas analyser boards",
-			"meta": [
-				{
-					"value": "6 of 6",
-					"label": "fabricated"
-				},
-				{
-					"value": "420",
-					"label": "parts"
-				},
-				{
-					"value": "3,234",
-					"label": "tracks"
-				}
-			],
-			"description": "Signal front end, flow control, heater, fan and ignition, seven-channel temperature sensing and the interconnect, all by one engineer. Two layers by cost target, so the ground returns carried the design.",
-			"link": "work/01-gas-instrument-board-set.html"
-		},
-		{
-			"title": "Gas chromatograph — system design",
-			"art": "img/04-gas-chromatograph-system.jpg",
-			"artAlt": "3D model of a rack-mounted gas chromatograph",
-			"meta": [
-				{
-					"value": "455",
-					"label": "parts, detector board"
-				},
-				{
-					"value": "12",
-					"label": "schematic sheets"
-				},
-				{
-					"value": "50",
-					"label": "wiring connections"
-				}
-			],
-			"description": "Two flame-ionisation detectors, hydrogen fuel, five mass-flow controllers and a column oven in one 3U rack unit. Flame-out, over-temperature and hydrogen shut-off are designed to work in hardware, whatever the firmware does. Layout in progress.",
-			"link": "work/06-gas-chromatograph-system.html"
-		},
-		{
 			"title": "14 field failures fixed in firmware",
-			"art": "img/05-firmware-14-fixes.jpg",
-			"artAlt": "14 field failures fixed",
+			"art": "img/photos/controller-cabinet-card.jpg",
+			"artAlt": "Photo of the controller running in its cabinet, with its status LEDs lit",
 			"meta": [
 				{
 					"value": "14",
@@ -107,27 +65,6 @@
 			],
 			"description": "A gate controller in the field kept hanging. Its watchdog had never run, an EEPROM write order caused a boot loop, and a remote server could choose the recursion depth. Fixed on the deployed ATmega2560, with no hardware change.",
 			"link": "work/04-controller-reliability.html"
-		},
-		{
-			"title": "FID readout — 4,451 measured samples",
-			"art": "img/06-fid-measured-data.jpg",
-			"artAlt": "Plot of 4,451 measured samples",
-			"meta": [
-				{
-					"value": "52 Hz",
-					"label": "sample rate"
-				},
-				{
-					"value": "200 nV",
-					"label": "median step"
-				},
-				{
-					"value": "85.6 s",
-					"label": "captured"
-				}
-			],
-			"description": "Detector current runs from picoamps to microamps. A LOG101 log amplifier fits five decades into one LTC2440 24-bit converter. I brought up the isolated readout, wrote the host tools and documented the calibration.",
-			"link": "work/02-fid-acquisition-chain.html"
 		},
 		{
 			"tag": "Reference design · not fabricated",
