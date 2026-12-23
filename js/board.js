@@ -37,7 +37,7 @@ const TOUR = [
 ];
 const PARTS = '.services .card, .work .item, .picker, .board-spec, .step, .about, .contact';   // raised modules inside the blocks
 const HOLO_TILT = 22;     // the holograms lean back toward the camera by this much (degrees)
-const TEXTS = 'section > h2, .sec-sub, footer .wrap, .viewer-status';     // text lying on bare solder mask
+const TEXTS = 'section > h2, .sub-h, .sec-sub, footer .wrap, .viewer-status';     // text lying on bare solder mask
 
 const html = document.documentElement;
 const canvas = document.getElementById('board');
@@ -1555,12 +1555,11 @@ async function start() {
     return b.at + b.hold + clamp(y - b.yTop, 0, b.yBot - b.yTop);
   };
 
-  /* Nothing pictorial is printed on the board. Each card that had a figure or an image gets a projector instead,
+  /* The work cards keep their photos on the card. Each service card gets a projector in place of its line figure,
      and the picture becomes a hologram that stands up over the card while the card (or the hologram) is under the
      pointer or has keyboard focus. On touch screens the first tap projects; on a link the second tap follows it. */
   const HOLO_FROM = [
     { sel: '.services .card', label: true, take: c => { const f = c.querySelector('.fig'); return f && !f.hidden ? [f, c.querySelector('.fig-read')] : []; } },
-    { sel: '.work .item', label: false, take: c => [c.querySelector(':scope > img')] },
   ];
   const holos = [];
   function makeHolos() {
@@ -1584,7 +1583,7 @@ async function start() {
       const obj = new CSS3DObject(holo);
       obj.scale.setScalar(S);
       const pivot = new THREE.Group(); pivot.add(obj);
-      holos.push({ card, em, holo, obj, pivot, home, imgs: nodes.filter(n => n.tagName === 'IMG') });
+      holos.push({ card, em, holo, obj, pivot, home });
     }
     let timer = 0;
     const show = (h, on) => {
@@ -1610,7 +1609,7 @@ async function start() {
     }
   }
   function loadHoloImages() {
-    for (const h of holos) for (const img of h.imgs) img.loading = 'eager';
+    for (const img of document.querySelectorAll('.work .item > img')) img.loading = 'eager';
   }
   function placeHolos(b) {
     for (const h of b.holos) {

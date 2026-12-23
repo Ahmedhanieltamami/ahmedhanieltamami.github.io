@@ -29,7 +29,7 @@ export function servicesHtml(data) {
         <h3>${esc(item.name)}</h3>
         <p>${esc(item.description)}</p>
         <ul>${(item.tags || []).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-        ${item.note ? `<p class="note">${esc(item.note)}</p>` : ''}
+        ${item.note ? `<p class="note">${esc(item.note)}${item.link ? ` <a href="${esc(item.link)}">See it</a>` : ''}</p>` : ''}
         ${item.price ? `<span class="price">${esc(item.price)}</span>` : ''}
       </div>`;
   return `${headHtml(data)}
@@ -41,10 +41,15 @@ export function workHtml(data) {
   const item = p => `
       <a class="item" href="${esc(p.link)}"><img src="${esc(p.art)}" alt="${esc(p.artAlt)}" loading="lazy" decoding="async">
         <div>${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ''}<h3>${esc(p.title)}</h3><p>${esc(p.description)}</p>
-          <ul class="specs">${(p.meta || []).map(m => `<li><b>${esc(m.value)}</b>${esc(m.label)}</li>`).join('')}</ul></div></a>`;
+          <ul class="specs">${(p.meta || []).map(m => `<li><span>${esc(m.label)}</span><b>${esc(m.value)}</b></li>`).join('')}</ul></div></a>`;
+  const all = data.projects || [], built = all.filter(p => !p.study), studies = all.filter(p => p.study), s = data.studies || {};
   return `${headHtml(data)}
-    <div class="work">${(data.projects || []).map(item).join('')}
-    </div>`;
+    <div class="work">${built.map(item).join('')}
+    </div>${studies.length ? `
+    <h3 class="sub-h">${esc(s.title)}</h3>
+    <p class="sec-sub">${esc(s.subtitle)}</p>
+    <div class="work">${studies.map(item).join('')}
+    </div>` : ''}`;
 }
 
 // The numbers under the 3D model: the chosen board's.

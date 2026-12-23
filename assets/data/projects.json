@@ -1,114 +1,118 @@
 {
 	"sectionLabel": "Work",
 	"title": "Selected work",
-	"subtitle": "Real boards with real numbers. Each case study says plainly what was built, what was measured, and what is still open.",
+	"subtitle": "Boards that were built, and a device that was fixed. Each page says what I did and what is still open.",
 	"projects": [
 		{
-			"title": "24-bit USB DAQ — board and firmware",
+			"title": "USB data acquisition board",
 			"art": "img/photos/daq-card.jpg",
 			"artAlt": "Photo of the assembled 24-bit USB DAQ board, powered, with USB and signal wires connected",
 			"meta": [
 				{
-					"value": "277",
-					"label": "parts"
+					"label": "Status",
+					"value": "Built and running"
 				},
 				{
-					"value": "1,342",
-					"label": "tracks, 2 layers"
+					"label": "My part",
+					"value": "PCB and firmware"
 				},
 				{
-					"value": "~3,700",
-					"label": "lines of C"
+					"label": "Used for",
+					"value": "Lab measurement"
 				}
 			],
-			"description": "Six differential inputs digitised to 24 bits, three analog outputs and sixteen digital I/O, streamed to a PC over USB with no bridge chip. The switching supply sits in the corner furthest from the analog inputs. Fabricated and running.",
+			"description": "Reads six analog signals at 24-bit resolution and streams them to a PC over a normal USB cable. The noisy power supply sits in the corner furthest from the inputs.",
 			"link": "work/03-24bit-daq.html"
 		},
 		{
-			"title": "319-part industrial controller",
+			"title": "Parking lane controller",
 			"art": "img/photos/controller-v7-card.jpg",
 			"artAlt": "Photo of the assembled industrial controller board held in one hand",
 			"meta": [
 				{
-					"value": "319",
-					"label": "parts"
+					"label": "Status",
+					"value": "Built, firmware running"
 				},
 				{
-					"value": "2,381",
-					"label": "tracks, 292 vias"
+					"label": "My part",
+					"value": "KiCad conversion, V7 board"
 				},
 				{
-					"value": "0",
-					"label": "unrouted"
+					"label": "Connects",
+					"value": "Ethernet, USB, 4 × RS-232"
 				}
 			],
-			"description": "Runs a parking lane from a roadside cabinet on 24 V: loop detectors, card readers, barrier, lights, ticket printer and voice prompts. Converted from Proteus to KiCad in seven sheets, then the V7 board around an STM32F407. Fabricated and assembled.",
+			"description": "Runs a parking entrance from a roadside cabinet: detects cars, reads cards, opens the barrier, prints tickets and plays voice prompts. Moved from Proteus into KiCad, then laid out as the V7 board.",
 			"link": "work/05-industrial-controller.html"
 		},
 		{
-			"title": "14 field failures fixed in firmware",
+			"title": "A controller that kept hanging",
 			"art": "img/photos/controller-cabinet-card.jpg",
 			"artAlt": "Photo of the controller running in its cabinet, with its status LEDs lit",
 			"meta": [
 				{
-					"value": "14",
-					"label": "failure modes"
+					"label": "Status",
+					"value": "14 failure causes fixed"
 				},
 				{
-					"value": "+3.0%",
-					"label": "flash"
+					"label": "My part",
+					"value": "Firmware"
 				},
 				{
-					"value": "+3.3%",
-					"label": "SRAM"
+					"label": "New hardware",
+					"value": "None"
 				}
 			],
-			"description": "A gate controller in the field kept hanging. Its watchdog had never run, an EEPROM write order caused a boot loop, and a remote server could choose the recursion depth. Fixed on the deployed ATmega2560, with no hardware change.",
+			"description": "A gate controller already in the field kept freezing and rebooting. Its watchdog had never run, a half-written setting could trap it in a restart loop, and a remote server could crash it.",
 			"link": "work/04-controller-reliability.html"
 		},
 		{
-			"tag": "Reference design · not fabricated",
-			"title": "Wi-Fi 6 sensor node, 4 layers",
+			"title": "Wi-Fi 6 sensor node",
 			"art": "img/07-iot-sensor-node.jpg",
 			"artAlt": "3D render of a small sensor board with a USB-C connector and a radio module",
 			"meta": [
 				{
-					"value": "59",
-					"label": "parts, 0402"
+					"label": "Status",
+					"value": "Layout complete, not built"
 				},
 				{
-					"value": "4",
-					"label": "layers"
+					"label": "Size",
+					"value": "45 × 30 mm, 4 layers"
 				},
 				{
-					"value": "24 / 24",
-					"label": "rules pass"
+					"label": "Shows",
+					"value": "Dense battery layout"
 				}
 			],
-			"description": "ESP32-C6, USB-C charger with power path, fuel gauge, buck-boost 3.3 V rail, humidity and motion sensing on 45 × 30 mm. Nine reproducible layout rounds took it from 46 errors and 13 open connections to none.",
-			"link": "work/07-iot-sensor-node.html"
+			"description": "A battery sensor with USB-C charging, temperature, humidity and motion sensing, packed around an ESP32-C6 radio module.",
+			"link": "work/07-iot-sensor-node.html",
+			"study": true
 		},
 		{
-			"tag": "Reference design · not fabricated",
-			"title": "48 V BLDC motor driver, 4 layers",
+			"title": "48 V motor driver",
 			"art": "img/08-bldc-motor-driver.jpg",
 			"artAlt": "3D render of a motor-driver board with three columns of power transistors",
 			"meta": [
 				{
-					"value": "166",
-					"label": "parts"
+					"label": "Status",
+					"value": "Layout complete, not built"
 				},
 				{
-					"value": "10 A",
-					"label": "rms per phase"
+					"label": "Designed for",
+					"value": "12–48 V, 10 A rms per phase"
 				},
 				{
-					"value": "34 / 34",
-					"label": "rules pass"
+					"label": "Shows",
+					"value": "Power stage layout"
 				}
 			],
-			"description": "Six 100 V MOSFETs in three identical phase cells, a 1 mΩ Kelvin shunt per phase into the STM32G4's own op-amps, CAN and Hall inputs. Two independent reviews; the first found real blockers, and all were fixed.",
-			"link": "work/08-bldc-motor-driver.html"
+			"description": "Drives a three-phase brushless motor, with current sensing on every phase and a CAN interface. Two independent reviews; the first found real blockers, and all were fixed.",
+			"link": "work/08-bldc-motor-driver.html",
+			"study": true
 		}
-	]
+	],
+	"studies": {
+		"title": "Design studies",
+		"subtitle": "My own designs, taken to a complete, checked layout. They have not been fabricated, so nothing on them is measured."
+	}
 }
