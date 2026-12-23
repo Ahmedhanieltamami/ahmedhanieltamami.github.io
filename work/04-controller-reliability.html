@@ -85,9 +85,7 @@ footer{gap:16px; flex-wrap:wrap}
 
   <h2>The situation</h2>
   <p>
-    A gate controller already installed in the field was hanging and rebooting. Devices in that position
-    fail in the worst possible way: not with an error message, but with a barrier that will not move and
-    a site that cannot be reached remotely.
+    A gate controller already installed in the field was hanging and rebooting. For the site, that means a barrier that will not move and a unit that cannot be reached remotely.
   </p>
   <p>
     I went through the firmware failure mode by failure mode rather than patching symptoms, and recorded
@@ -103,24 +101,23 @@ footer{gap:16px; flex-wrap:wrap}
     </figcaption>
   </figure>
 
-  <h2>What was actually wrong</h2>
-  <p>Fourteen distinct defects. The ones worth naming:</p>
+  <h2>What I found and fixed</h2>
+  <p>Fourteen distinct defects, all closed. The main ones:</p>
 
-  <table>
-    <tr><th>#</th><th>Defect</th><th>Why it mattered</th></tr>
-    <tr><td class="n">01</td><td>The watchdog was dead for the entire runtime</td><td>The one mechanism meant to recover a hang was not running. Every other fault became permanent</td></tr>
-    <tr><td class="n">02</td><td>EEPROM commit ordering caused a self-sustaining boot loop</td><td>A partially written record was re-read at boot, failed, and rewrote itself. The device could not recover on its own</td></tr>
-    <tr><td class="n">04</td><td>Stack overflow through variable-length arrays sized from external input</td><td>A remote value decided how much stack to allocate. Large input, corrupted stack</td></tr>
-    <tr><td class="n">10</td><td>Recursion depth in the gate-open path was chosen by the remote server</td><td>A reachable stack-exhaustion path controlled from outside the device. Security defect, not just a bug</td></tr>
-    <tr><td class="n">05</td><td>Unbounded string growth and heap fragmentation</td><td>Slow degradation that only appears after days of uptime — invisible on a bench test</td></tr>
-    <tr><td class="n">07</td><td>I²C could hang forever</td><td>One stuck peripheral froze the whole controller, with no watchdog to catch it</td></tr>
-    <tr><td class="n">13</td><td>Configured gateway overwritten at Ethernet bring-up</td><td>The device silently ignored its own network configuration</td></tr>
-    <tr><td class="n">03 / 06</td><td>No reset-cause forensics, no SRAM telemetry</td><td>Nothing recorded why a unit rebooted, so every field failure was unreproducible</td></tr>
+  <table class="fixes">
+    <tr><th>#</th><th>Found</th><th>Effect</th><th>Fix</th></tr>
+    <tr><td class="n">01</td><td>Watchdog was switched off at start-up</td><td>Any hang was permanent</td><td>Armed from the first line of start-up and never disabled; a hung unit restarts itself in about 8 s</td></tr>
+    <tr><td class="n">02</td><td>Power loss during a settings write caused a boot loop</td><td>The unit could not recover on its own</td><td>Settings are versioned, checksummed and read back; if the memory fails, the unit still boots</td></tr>
+    <tr><td class="n">04</td><td>Buffers sized by incoming data</td><td>One oversized message could corrupt memory</td><td>Fixed-size buffers; anything too long is cut and logged</td></tr>
+    <tr><td class="n">10</td><td>The server could make the gate-open routine call itself</td><td>Memory could be exhausted from outside: a security defect</td><td>A repeated call is refused and logged</td></tr>
+    <tr><td class="n">05</td><td>Incoming text grew without a limit</td><td>Slow degradation over days, invisible on a bench test</td><td>Input is capped and its memory reserved once</td></tr>
+    <tr><td class="n">07</td><td>The clock chip’s I²C bus could hang forever</td><td>One stuck part froze the whole controller</td><td>Stuck bus is detected and recovered; the gate keeps working without the clock</td></tr>
+    <tr><td class="n">13</td><td>Network gateway overwritten at start-up</td><td>The unit ignored its own configuration</td><td>The stored gateway is used and shown in the boot log</td></tr>
+    <tr><td class="n">03 / 06</td><td>No record of resets or free memory</td><td>Field failures could not be traced</td><td>The last 16 reset causes are stored; lowest free memory is reported</td></tr>
   </table>
 
   <p>
-    Items 03 and 06 are the ones that change the next twelve months: after them, a unit that reboots says
-    why, and free memory is visible over time instead of being a theory.
+    Items 03 and 06 keep paying off after delivery: a unit that reboots now says why, and free memory is visible over time.
   </p>
 
   <h2>What it cost</h2>
@@ -132,8 +129,7 @@ footer{gap:16px; flex-wrap:wrap}
   </div>
   <p>
     Those are compiler output, not estimates — every change in the log carries its own measured size, and
-    the totals are the sum. Hardening a device is worth nothing if it leaves no room for the next feature,
-    so the budget was tracked change by change.
+    the totals are the sum. The budget was tracked change by change, so there is room left for the next feature.
   </p>
 
   <h2>Then: moving it to a new platform</h2>
@@ -145,12 +141,11 @@ footer{gap:16px; flex-wrap:wrap}
   </p>
 
   <div class="limits">
-    <h2>Stated plainly</h2>
+    <h2>Scope and status</h2>
     <ul>
-      <li><strong>No field results are claimed for the ported firmware yet;</strong> the fourteen fixes above were made on the original controller.</li>
-      <li>The fourteen fixes are in the deployed firmware. The flash and SRAM figures are from the build,
-        not from a datasheet.</li>
-      <li>No source code, schematic, or customer detail appears here by agreement.</li>
+      <li>The fourteen fixes were made on the original controller. The ported firmware runs on the new board; field results will follow deployment.</li>
+      <li>The fourteen fixes are in the deployed firmware. The flash and SRAM figures come from the compiled build.</li>
+      <li>Source code, schematics and customer details stay confidential, by agreement.</li>
     </ul>
   </div>
 
@@ -158,7 +153,7 @@ footer{gap:16px; flex-wrap:wrap}
 
   <footer>
     <span><strong>Ahmed Hani</strong> — Electronics Hardware, Embedded Firmware &amp; IoT</span>
-    <span>Published with the company's permission. No company or product names.</span>
+    <span>Published with the company's permission. Names kept confidential.</span>
   </footer>
 
 </main>

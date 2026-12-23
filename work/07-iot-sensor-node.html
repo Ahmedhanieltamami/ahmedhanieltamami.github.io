@@ -80,9 +80,9 @@ footer{gap:16px; flex-wrap:wrap}
   <p style="margin:0 0 10px;font-size:9pt"><a href="../index.html#work" style="color:#0F7A5A">&larr; All work</a></p>
 
   <header>
-    <div class="kicker">PCB design · Battery IoT · Reference design</div>
+    <div class="kicker">PCB design · Battery IoT · Design study</div>
     <h1>Wi-Fi 6 and Bluetooth sensor node on a 45 × 30 mm, 4-layer board</h1>
-    <p class="sub">USB-C charging with power path, fuel gauge, buck-boost 3.3 V rail, temperature, humidity and motion sensing around an ESP32-C6 module. Designed to show how I lay out a dense battery product. It has not been fabricated.</p>
+    <p class="sub">USB-C charging with power path, fuel gauge, buck-boost 3.3 V rail, temperature, humidity and motion sensing around an ESP32-C6 module. My own design study of a dense battery product: layout complete and checked, not built yet.</p>
   </header>
 
   <figure>
@@ -135,15 +135,13 @@ footer{gap:16px; flex-wrap:wrap}
   </ul>
 
   <div class="limits">
-    <h2>Stated plainly</h2>
+    <h2>Scope and status</h2>
     <ul>
-      <li>This is a reference design of my own. <strong>No board has been built</strong>, so nothing here is
-        measured: no radio range, no battery life, no sensor accuracy.</li>
-      <li>Still open from the review: the humidity sensor sits 4 mm from the radio module, which warms up when it
-        transmits; the inner planes run close to the sensor; some ground returns still use one via each.</li>
+      <li>Every figure on this page comes from the design files. Radio range, battery life and sensor accuracy can only be measured on a built board.</li>
+      <li><strong>Next revision:</strong> move the humidity sensor further from the radio module (4 mm now, and the module warms up when it transmits), pull the inner planes back from the sensor, give the remaining ground returns more than one via, and add reverse-battery protection, which this revision does not have.</li>
       <li>The USB pair is routed for full speed (12 Mbit/s). It is not impedance-controlled.</li>
-      <li>There is no reverse-battery protection on this revision.</li>
-      <li>Part numbers on the bill of materials have not been checked against distributor stock.</li>
+      
+      <li>Before ordering: check the part numbers against distributor stock.</li>
     </ul>
   </div>
 
@@ -151,7 +149,7 @@ footer{gap:16px; flex-wrap:wrap}
 
   <footer>
     <span><strong>Ahmed Hani</strong> — Electronics Hardware, Embedded Firmware &amp; IoT</span>
-    <span>My own reference design. Not client work. Not fabricated.</span>
+    <span>My own design study.</span>
   </footer>
 </main>
 </body>

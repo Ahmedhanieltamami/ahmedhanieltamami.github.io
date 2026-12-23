@@ -80,11 +80,10 @@ footer{gap:16px; flex-wrap:wrap}
   <p style="margin:0 0 10px;font-size:9pt"><a href="../index.html#work" style="color:#0F7A5A">&larr; All work</a></p>
 
   <header>
-    <div class="kicker">PCB design · Motor control · Power electronics · Reference design</div>
+    <div class="kicker">PCB design · Motor control · Power electronics · Design study</div>
     <h1>Three-phase BLDC motor driver, 12–48 V, on a 104 × 70 mm, 4-layer board</h1>
     <p class="sub">Six 100 V MOSFETs, three half-bridge drivers, a 1 mΩ shunt per phase, an STM32G4 with its
-      built-in op-amps for current sense, CAN and Hall inputs. Designed to show how I lay out a power stage
-      where current and switching speed decide the copper. It has not been fabricated.</p>
+      built-in op-amps for current sense, CAN and Hall inputs. My own design study of a power stage where current and switching speed decide the copper: layout complete and checked, not built yet.</p>
   </header>
 
   <figure>
@@ -93,8 +92,7 @@ footer{gap:16px; flex-wrap:wrap}
     <figcaption>
       Rendered from the board file. The battery enters on the left, runs along a +BATT strip with the bus
       capacitors, and feeds three identical phase cells; the phase currents leave on the right. Control,
-      CAN and Hall inputs share the bottom strip, away from every switching node. The XT60 and MR30
-      connectors have no 3D model in my library, so only their outlines show.
+      CAN and Hall inputs share the bottom strip, away from every switching node. The XT60 and MR30 connectors are shown as outlines.
     </figcaption>
   </figure>
 
@@ -131,26 +129,21 @@ footer{gap:16px; flex-wrap:wrap}
       their pins, Kelvin ties at the shunt, the MCU away from switching copper, the ground plane in one piece. All 34 pass.</li>
     <li><strong>34 layout rounds, each one reproducible.</strong> Every seat, plane, keep-out, hand-routed track
       and rule lives in one generator script; the board rebuilds from an empty outline.</li>
-    <li><strong>Two independent reviews.</strong> The first found real blockers: the battery connector's polarity
+    <li><strong>Two independent reviews.</strong> The first caught five issues at the layout stage: the battery connector's polarity
       swapped against its footprint, the current sense taken through pour resistance, signal tracks under the
       switch nodes, too little spacing on the high-voltage nets, and a current rating the copper could not carry.
       All were fixed and the second review confirmed it on the board itself.</li>
-    <li><strong>A router that knows what the autorouter does not.</strong> The autorouter ignores custom
-      spacing rules and treats pours as soft, so it once put a PWM line between two phase bands. Those lines
-      are routed by a small script that treats every high-voltage pour as a wall.</li>
+    <li><strong>High-voltage spacing enforced by script.</strong> The autorouter ignores custom spacing rules, so the lines near the phase bands are routed by a small script that treats every high-voltage pour as a wall.</li>
   </ul>
 
   <div class="limits">
-    <h2>Stated plainly</h2>
+    <h2>Scope and status</h2>
     <ul>
-      <li>This is a reference design of my own. <strong>No board has been built</strong>, so nothing here is
-        measured: no temperatures, no switching waveforms, no current-sense accuracy. There is no firmware.</li>
+      <li>Every figure on this page comes from the design files. Temperatures, switching waveforms and current-sense accuracy can only be measured on a built board. The study covers the hardware; firmware is not included.</li>
       <li>The rating is set by the copper, not the transistors: 1 oz outer copper carries about 10 A rms per phase
         at a 20 °C rise. 20 A continuous would need 2 oz copper.</li>
-      <li>Still open from the review: phase W's high-side gate track is 32 mm long, against 6 and 15 mm in the other
-        phases, because the driver's pin order crosses its two gate outputs and band W fills the inner layers under
-        it. Three bus capacitors have one ground via each. The current-sense pairs are not routed side by side.</li>
-      <li>Part numbers on the bill of materials have not been checked against distributor stock.</li>
+      <li><strong>Next revision:</strong> shorten phase W's high-side gate track (32 mm now, against 6 and 15 mm in the other phases), add ground vias to the three bus capacitors that have one each, and route the current-sense pairs side by side.</li>
+      <li>Before ordering: check the part numbers against distributor stock.</li>
     </ul>
   </div>
 
@@ -158,7 +151,7 @@ footer{gap:16px; flex-wrap:wrap}
 
   <footer>
     <span><strong>Ahmed Hani</strong> — Electronics Hardware, Embedded Firmware &amp; IoT</span>
-    <span>My own reference design. Not client work. Not fabricated.</span>
+    <span>My own design study.</span>
   </footer>
 </main>
 </body>

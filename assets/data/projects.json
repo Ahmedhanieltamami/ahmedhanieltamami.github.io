@@ -1,7 +1,7 @@
 {
 	"sectionLabel": "Work",
 	"title": "Selected work",
-	"subtitle": "Boards that were built, and a device that was fixed. Each page says what I did and what is still open.",
+	"subtitle": "Boards that were built, and a device that was fixed. Each page says what I did and where it stands.",
 	"projects": [
 		{
 			"title": "USB data acquisition board",
@@ -106,13 +106,13 @@
 					"value": "Power stage layout"
 				}
 			],
-			"description": "Drives a three-phase brushless motor, with current sensing on every phase and a CAN interface. Two independent reviews; the first found real blockers, and all were fixed.",
+			"description": "Drives a three-phase brushless motor, with current sensing on every phase and a CAN interface. Checked by two independent reviews; all five issues from the first were fixed.",
 			"link": "work/08-bldc-motor-driver.html",
 			"study": true
 		}
 	],
 	"studies": {
 		"title": "Design studies",
-		"subtitle": "My own designs, taken to a complete, checked layout. They have not been fabricated, so nothing on them is measured."
+		"subtitle": "My own designs, taken to a complete, checked layout. They are not built yet, so no measurements are quoted."
 	}
 }

@@ -95,7 +95,7 @@ footer{gap:16px; flex-wrap:wrap}
          alt="Photo of the assembled green data acquisition board, powered, with a USB cable on the right and two twisted signal pairs on the analog input terminals on the left">
     <figcaption>
       The built board, powered over its supply terminal, with USB connected and signal pairs on two analog
-      inputs. The terminal block for digital inputs 5–8 is not fitted on this unit. Background and maker’s marks removed.
+      inputs. This unit is fitted without the terminal block for digital inputs 5–8. Photo background and marks edited out.
     </figcaption>
   </figure>
 
@@ -109,15 +109,14 @@ footer{gap:16px; flex-wrap:wrap}
   <h2>The hardware</h2>
   <ul>
     <li><strong>Six matched input channels</strong>, laid out identically so that channel-to-channel
-      behaviour is a design property rather than a discovery. Each carries its own protection,
+      behaviour is set by the design. Each carries its own protection,
       conditioning and local decoupling.</li>
     <li><strong>Physical separation by function.</strong> Analog inputs along one edge, digital I/O along
       another, microcontroller and USB in the middle, and the switching supply pushed into a corner —
       so the noisiest thing on the board is furthest from the quietest.</li>
-    <li><strong>Test points placed at design time</strong>, not added after the first board failed to
-      come up. Every rail and every signal that would need a probe during bring-up has one.</li>
+    <li><strong>Test points designed in from the start.</strong> Every rail and every signal that would need a probe during bring-up has one.</li>
     <li><strong>Five mounting holes</strong> and screw terminals sized for field wiring, because this
-      board goes into an enclosure and is serviced by someone who is not me.</li>
+      board goes into an enclosure and has to be easy for any technician to service.</li>
   </ul>
 
   <figure>
@@ -150,13 +149,10 @@ footer{gap:16px; flex-wrap:wrap}
   </table>
 
   <div class="limits">
-    <h2>Stated plainly</h2>
+    <h2>Scope and status</h2>
     <ul>
-      <li>Two-layer board. A four-layer stack-up would have made the supply and return strategy easier;
-        the cost target did not allow it, so the separation was done by floorplan instead.</li>
-      <li>No accuracy or noise specification is quoted here. Characterising a 24-bit front end properly
-        needs a calibrated reference and a shielded fixture, and quoting a number without them would be
-        a guess dressed as a measurement.</li>
+      <li>Two layers, to meet the cost target. Noisy and quiet sections are separated by floorplan.</li>
+      <li>Accuracy and noise are not characterised yet; that takes a calibrated reference and a shielded fixture.</li>
       <li>Counts come from the board and source files directly.</li>
     </ul>
   </div>
