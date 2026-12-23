@@ -5,8 +5,8 @@
 	"projects": [
 		{
 			"title": "USB data acquisition board",
-			"art": "img/photos/daq-card.jpg",
-			"artAlt": "Photo of the assembled 24-bit USB DAQ board, powered, with USB and signal wires connected",
+			"art": "img/renders/daq-card.jpg",
+			"artAlt": "3D render of the 24-bit USB data acquisition board",
 			"meta": [
 				{
 					"label": "Status",
@@ -26,8 +26,8 @@
 		},
 		{
 			"title": "Parking lane controller",
-			"art": "img/photos/controller-v7-card.jpg",
-			"artAlt": "Photo of the assembled industrial controller board held in one hand",
+			"art": "img/renders/controller-v7-card.jpg",
+			"artAlt": "3D render of the V7 parking controller board",
 			"meta": [
 				{
 					"label": "Status",
@@ -47,8 +47,8 @@
 		},
 		{
 			"title": "A controller that kept hanging",
-			"art": "img/photos/controller-cabinet-card.jpg",
-			"artAlt": "Photo of the controller running in its cabinet, with its status LEDs lit",
+			"art": "img/renders/controller-closeup-card.jpg",
+			"artAlt": "3D render, seen from above, of the V7 controller board that this firmware now runs on",
 			"meta": [
 				{
 					"label": "Status",
@@ -63,7 +63,7 @@
 					"value": "None"
 				}
 			],
-			"description": "A gate controller already in the field kept freezing and rebooting. Its watchdog had never run, a half-written setting could trap it in a restart loop, and a remote server could crash it.",
+			"description": "A gate controller already in the field kept freezing and rebooting. Its watchdog had never run, and a half-written setting could trap it in a restart loop. Fixed on the original board; the firmware now also runs on the V7 board shown.",
 			"link": "work/04-controller-reliability.html"
 		},
 		{
