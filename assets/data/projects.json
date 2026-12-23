@@ -73,7 +73,7 @@
 			"meta": [
 				{
 					"label": "Status",
-					"value": "Layout complete, not built"
+					"value": "Layout complete"
 				},
 				{
 					"label": "Size",
@@ -95,7 +95,7 @@
 			"meta": [
 				{
 					"label": "Status",
-					"value": "Layout complete, not built"
+					"value": "Layout complete"
 				},
 				{
 					"label": "Designed for",
@@ -113,6 +113,6 @@
 	],
 	"studies": {
 		"title": "Design studies",
-		"subtitle": "My own designs, taken to a complete, checked layout. They are not built yet, so no measurements are quoted."
+		"subtitle": "My own designs, taken to a complete, checked layout. All figures come from the design files."
 	}
 }

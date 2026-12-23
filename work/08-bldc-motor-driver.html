@@ -83,7 +83,7 @@ footer{gap:16px; flex-wrap:wrap}
     <div class="kicker">PCB design · Motor control · Power electronics · Design study</div>
     <h1>Three-phase BLDC motor driver, 12–48 V, on a 104 × 70 mm, 4-layer board</h1>
     <p class="sub">Six 100 V MOSFETs, three half-bridge drivers, a 1 mΩ shunt per phase, an STM32G4 with its
-      built-in op-amps for current sense, CAN and Hall inputs. My own design study of a power stage where current and switching speed decide the copper: layout complete and checked, not built yet.</p>
+      built-in op-amps for current sense, CAN and Hall inputs. My own design study of a power stage where current and switching speed decide the copper: layout complete and checked.</p>
   </header>
 
   <figure>
@@ -139,7 +139,7 @@ footer{gap:16px; flex-wrap:wrap}
   <div class="limits">
     <h2>Scope and status</h2>
     <ul>
-      <li>Every figure on this page comes from the design files. Temperatures, switching waveforms and current-sense accuracy can only be measured on a built board. The study covers the hardware; firmware is not included.</li>
+      <li>Every figure on this page comes from the design files. The study covers the hardware; firmware is not included.</li>
       <li>The rating is set by the copper, not the transistors: 1 oz outer copper carries about 10 A rms per phase
         at a 20 °C rise. 20 A continuous would need 2 oz copper.</li>
       <li><strong>Next revision:</strong> shorten phase W's high-side gate track (32 mm now, against 6 and 15 mm in the other phases), add ground vias to the three bus capacitors that have one each, and route the current-sense pairs side by side.</li>
