@@ -39,7 +39,7 @@
 				"Watchdog, memory and stack problems",
 				"Logging, so the next restart says why"
 			],
-			"note": "One controller in the field: 14 failure causes fixed, no new hardware.",
+			"note": "One controller: 14 causes fixed, hanging stopped, running at 50+ sites.",
 			"link": "work/04-controller-reliability.html"
 		},
 		{
@@ -52,7 +52,7 @@
 				"Written defect report, ranked",
 				"Optional call to walk through it"
 			],
-			"note": "Review of my own motor driver design found the battery polarity swapped, before anything was built.",
+			"note": "Review of my own motor driver design found the battery polarity swapped, at the layout stage.",
 			"link": "work/08-bldc-motor-driver.html"
 		}
 	]

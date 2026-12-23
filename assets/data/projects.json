@@ -52,7 +52,7 @@
 			"meta": [
 				{
 					"label": "Status",
-					"value": "14 failure causes fixed"
+					"value": "Fixed, running at 50+ sites"
 				},
 				{
 					"label": "My part",
@@ -63,7 +63,7 @@
 					"value": "None"
 				}
 			],
-			"description": "A gate controller already in the field kept freezing and rebooting. Its watchdog had never run, and a half-written setting could trap it in a restart loop. Fixed on the original board; the firmware now also runs on the V7 board shown.",
+			"description": "A gate controller already in the field kept freezing and rebooting. Its watchdog had never run, and a half-written setting could trap it in a restart loop. After 14 fixes on the original board the hanging stopped. The firmware now also runs on the V7 board shown.",
 			"link": "work/04-controller-reliability.html"
 		},
 		{
