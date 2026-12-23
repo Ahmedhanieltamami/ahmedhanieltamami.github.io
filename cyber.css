@@ -203,10 +203,12 @@ html:not(.board-3d) .board-window > *{display:none}
 .viewer.loading .viewer-canvas{opacity:.35; transition:opacity .2s}
 
 .facts{display:grid; grid-template-columns:repeat(4,1fr); margin-bottom:80px}
-.facts div{padding:22px 22px; border-right:1px solid var(--line)}
-.facts div:last-child{border-right:0}
-.facts b{display:block; font:700 32px/1.1 var(--display); letter-spacing:.02em; color:var(--acid)}
-.facts span{font-size:14px; color:var(--muted)}
+.facts a{display:flex; flex-direction:column; padding:22px 22px; border-right:1px solid var(--line); color:inherit; text-decoration:none}
+.facts a:last-child{border-right:0}
+.facts b{display:block; font:700 20px/1.2 var(--display); letter-spacing:.02em; color:var(--acid)}
+.facts span{font-size:14px; line-height:1.55; color:var(--text); margin:8px 0 14px}
+.facts i{margin-top:auto; font:500 12px/1.4 var(--mono); color:var(--cyan)}
+.facts a:hover i,.facts a:focus-visible i{text-decoration:underline}
 
 /* ---- sections ---- */
 section{margin-bottom:92px; counter-increment:sec}
@@ -294,8 +296,8 @@ footer .credit a:hover, footer .credit a:focus-visible{color:var(--cyan)}
   .hero{grid-template-columns:1fr; padding:40px 0; gap:28px}
   .board-window{height:340px}
   .facts{grid-template-columns:repeat(2,1fr)}
-  .facts div:nth-child(2){border-right:0}
-  .facts div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .facts a:nth-child(2){border-right:0}
+  .facts a:nth-child(-n+2){border-bottom:1px solid var(--line)}
   .services,.work{grid-template-columns:1fr}
   .gallery{grid-template-columns:1fr}
   .picker{flex-direction:row; overflow-x:auto; padding-bottom:4px}
